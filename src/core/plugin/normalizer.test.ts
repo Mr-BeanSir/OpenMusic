@@ -1,4 +1,9 @@
-import { methodNormalizers, normalizeMediaItem } from './normalizer';
+import {
+    methodNormalizers,
+    normalizeCollectionCapabilities,
+    normalizeMediaItem,
+    normalizeSearchSources,
+} from './normalizer';
 
 import type { RecommendPlaylistTagsResult } from '@/types';
 
@@ -121,6 +126,157 @@ describe('normalizeMediaItem 归一化', () => {
         expect(
             normalizeMediaItem({ id: 'a', createdAt: 'bad' }, 'p'),
         ).not.toHaveProperty('createdAt');
+    });
+});
+
+describe('歌单插件方法归一化', () => {
+    it('动态搜索源会归一化无效项并默认返回空列表', () => {
+        expect(
+            methodNormalizers.getSearchSources.normalizeResult?.(
+                [
+                    { id: 'songs', name: '歌曲', supportedTypes: ['music'] },
+                    { id: 'bad', name: '', supportedTypes: ['music'] },
+                ],
+                'musicdou',
+            ),
+        ).toEqual([{ id: 'songs', name: '歌曲', supportedTypes: ['music'] }]);
+        expect(methodNormalizers.getSearchSources.defaultResult()).toEqual([]);
+    });
+
+    it('搜索调用保留第四个搜索源参数', () => {
+        expect(
+            methodNormalizers.search.normalizeArgs?.(
+                ['query', 2, 'music', 'catalog-a'],
+                {},
+            ),
+        ).toEqual(['query', 2, 'music', 'catalog-a']);
+        expect(
+            methodNormalizers.search.normalizeArgs?.(['query', 2, 'music'], {}),
+        ).toEqual(['query', 2, 'music']);
+    });
+
+    it('插件返回的个人歌单盖章 platform、清理分页游标并剔除无效项', () => {
+        expect(
+            methodNormalizers.getUserPlaylists.normalizeResult?.(
+                {
+                    isEnd: false,
+                    data: [
+                        { id: 'a', title: 'A', platform: 'spoofed' },
+                        { title: 'bad' },
+                    ],
+                },
+                'musicdou',
+            ),
+        ).toEqual({
+            isEnd: false,
+            data: [{ id: 'a', title: 'A', platform: 'musicdou' }],
+        });
+        expect(methodNormalizers.getUserPlaylists.defaultResult()).toEqual({
+            isEnd: true,
+            data: [],
+        });
+    });
+
+    it('收藏单曲列表也规范化分页和 provider 身份', () => {
+        expect(
+            methodNormalizers.getFavoriteMusic.normalizeResult?.(
+                { isEnd: 'false', data: [{ id: 10, title: 'Song' }] },
+                'musicdou',
+            ),
+        ).toEqual({
+            isEnd: true,
+            data: [{ id: '10', title: 'Song', platform: 'musicdou' }],
+        });
+        expect(methodNormalizers.getFavoriteMusic.defaultResult()).toEqual({
+            isEnd: true,
+            data: [],
+        });
+    });
+
+    it('远程单曲收藏态只接受 boolean true', () => {
+        const normalizeFavorite =
+            methodNormalizers.isMusicFavorite.normalizeResult!;
+        expect(normalizeFavorite(true, 'musicdou')).toBe(true);
+        expect(normalizeFavorite('true', 'musicdou')).toBe(false);
+        expect(methodNormalizers.isMusicFavorite.defaultResult()).toBe(false);
+    });
+
+    it('远程歌单收藏态只接受 boolean true', () => {
+        const normalizeFavorite =
+            methodNormalizers.isPlaylistFavorite.normalizeResult!;
+        expect(normalizeFavorite(true, 'musicdou')).toBe(true);
+        expect(normalizeFavorite(1, 'musicdou')).toBe(false);
+        expect(normalizeFavorite('true', 'musicdou')).toBe(false);
+        expect(methodNormalizers.isPlaylistFavorite.defaultResult()).toBe(
+            false,
+        );
+    });
+
+    it('创建歌单结果盖章 platform，删除方法默认无返回值', () => {
+        expect(
+            methodNormalizers.createUserPlaylist.normalizeResult?.(
+                { id: 'new', title: 'New' },
+                'musicdou',
+            ),
+        ).toEqual({ id: 'new', title: 'New', platform: 'musicdou' });
+        expect(
+            methodNormalizers.deleteUserPlaylist.defaultResult(),
+        ).toBeUndefined();
+        expect(
+            methodNormalizers.setMusicFavorite.normalizeResult?.(
+                { unexpected: true },
+                'musicdou',
+            ),
+        ).toBeUndefined();
+    });
+
+    it('可选远程歌单变更方法缺失时返回 void', () => {
+        for (const method of [
+            'updateUserPlaylist',
+            'deleteUserPlaylist',
+            'addMusicToUserPlaylist',
+            'removeMusicFromUserPlaylist',
+            'setMusicFavorite',
+            'setPlaylistFavorite',
+        ] as const) {
+            expect(methodNormalizers[method].defaultResult()).toBeUndefined();
+        }
+    });
+});
+
+describe('插件歌单和搜索能力声明归一化', () => {
+    it('只保留显式开启的歌单能力', () => {
+        expect(
+            normalizeCollectionCapabilities({
+                mine: true,
+                favorites: false,
+                favoriteMusic: true,
+            }),
+        ).toEqual({
+            mine: true,
+            favorites: undefined,
+            favoriteMusic: true,
+        });
+        expect(
+            normalizeCollectionCapabilities({ favorites: 1 }),
+        ).toBeUndefined();
+    });
+
+    it('清理重复 ID、空名称和无效搜索类型', () => {
+        expect(
+            normalizeSearchSources([
+                {
+                    id: ' catalog ',
+                    name: ' Catalog ',
+                    supportedTypes: ['music'],
+                },
+                { id: 'catalog', name: 'duplicate', supportedTypes: ['album'] },
+                { id: 'empty', name: 'Empty', supportedTypes: ['invalid'] },
+                { id: 'missing-name', name: ' ', supportedTypes: ['artist'] },
+            ]),
+        ).toEqual([
+            { id: 'catalog', name: 'Catalog', supportedTypes: ['music'] },
+        ]);
     });
 });
 

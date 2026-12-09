@@ -40,6 +40,7 @@ import { AppWidget } from '.';
 import type { ILyric, LyricContent } from '@/core/lyric';
 import type { IPlayer } from '@/core/player';
 import type { IPlaylist } from '@/core/playlist';
+import type { IPluginManager, Plugin } from '@/core/plugin';
 import type { MusicItem } from '@/types';
 
 const native = jest.mocked(nativeAppWidget) as unknown as jest.Mocked<
@@ -53,7 +54,12 @@ const song = (id: string) =>
     ({ platform: 'p', id, title: id, artist: 'a' } as MusicItem);
 const line = (text: string) => ({ time: 0, text });
 
-function makeHarness(replay: LyricContent = { kind: 'none' }) {
+function makeHarness(
+    replay: LyricContent = { kind: 'none' },
+    pluginManager: IPluginManager = {
+        getByPlatform: () => undefined,
+    } as unknown as IPluginManager,
+) {
     let emitLyric: (content: LyricContent) => void = () => {};
     let emitCurrent: (item: MusicItem | null) => void = () => {};
     let emitFavorite: () => void = () => {};
@@ -87,7 +93,12 @@ function makeHarness(replay: LyricContent = { kind: 'none' }) {
             return () => undefined;
         },
     } as unknown as IPlaylist;
-    const widget = new AppWidget({ lyric, player, playlist });
+    const widget = new AppWidget({
+        lyric,
+        player,
+        playlist,
+        pluginManager,
+    });
     widget.setup();
     return {
         widget,
@@ -197,6 +208,35 @@ describe('AppWidget 收藏态推送', () => {
         expect(native.setFavorite).toHaveBeenLastCalledWith('p', 'a', true);
         h.emitCurrent(song('b'));
         expect(native.setFavorite).toHaveBeenLastCalledWith('p', 'b', false);
+    });
+
+    it('插件声明单曲收藏时推送插件状态并通过 setFavorite 写入目标状态', async () => {
+        let favorite = false;
+        const isMusicFavorite = jest.fn(async () => favorite);
+        const setMusicFavorite = jest.fn(
+            async (_item: MusicItem, value: boolean) => {
+                favorite = value;
+            },
+        );
+        const plugin = {
+            collectionCapabilities: { favoriteMusic: true },
+            supportedMethods: new Set(['isMusicFavorite', 'setMusicFavorite']),
+            methods: { isMusicFavorite, setMusicFavorite },
+        } as unknown as Plugin;
+        const manager = {
+            getByPlatform: () => plugin,
+        } as unknown as IPluginManager;
+        const h = makeHarness(undefined, manager);
+        h.emitCurrent(song('a'));
+        await Promise.resolve();
+        expect(native.setFavorite).toHaveBeenLastCalledWith('p', 'a', false);
+
+        native.emitFavoriteRequest({ platform: 'p', id: 'a' });
+        for (let i = 0; i < 5; i += 1) {
+            await Promise.resolve();
+        }
+        expect(setMusicFavorite).toHaveBeenCalledWith(song('a'), true);
+        expect(native.setFavorite).toHaveBeenLastCalledWith('p', 'a', true);
     });
 
     it('收藏变化信号但状态没变时不重复过桥', () => {

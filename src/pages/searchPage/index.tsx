@@ -79,11 +79,13 @@ export default function SearchPage() {
                     },
                 ]}
             />
+            <SearchResultsPane
+                query={phase === 'result' ? submittedQuery : ''}
+                showResults={phase === 'result'}
+            />
             {phase === 'editing' ? (
                 <SearchHistorySection onPick={submit} />
-            ) : (
-                <SearchResultsPane query={submittedQuery} />
-            )}
+            ) : null}
             <MusicBar />
         </Screen>
     );

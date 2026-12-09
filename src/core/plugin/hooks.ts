@@ -50,10 +50,33 @@ export function useSearchablePlugins(type?: MediaType): Plugin[] {
                 !disabledSet.has(plugin.platform) &&
                 plugin.supportedMethods.has('search') &&
                 (type === undefined ||
-                    plugin.supportedSearchTypes === undefined ||
-                    plugin.supportedSearchTypes.includes(type)),
+                    (plugin.searchSources && plugin.searchSources.length > 0
+                        ? plugin.searchSources.some(source =>
+                              source.supportedTypes.includes(type),
+                          )
+                        : plugin.supportedSearchTypes === undefined ||
+                          plugin.supportedSearchTypes.includes(type))),
         );
     }, [plugins, disabled, type]);
+}
+
+/** 支持“我的”或“收藏”列表的已启用插件（有序） */
+export function usePluginsWithCollectionCapabilities(): Plugin[] {
+    const plugins = usePlugins();
+    const [disabled] = useMMKVObject<string[]>(DISABLED_KEY, pluginMetaStore);
+    return useMemo(() => {
+        const disabledSet = new Set(disabled ?? []);
+        return plugins.filter(
+            plugin =>
+                !disabledSet.has(plugin.platform) &&
+                ((plugin.collectionCapabilities?.mine === true &&
+                    plugin.supportedMethods.has('getUserPlaylists')) ||
+                    (plugin.collectionCapabilities?.favorites === true &&
+                        plugin.supportedMethods.has('getFavoritePlaylists')) ||
+                    (plugin.collectionCapabilities?.favoriteMusic === true &&
+                        plugin.supportedMethods.has('getFavoriteMusic'))),
+        );
+    }, [plugins, disabled]);
 }
 
 /**

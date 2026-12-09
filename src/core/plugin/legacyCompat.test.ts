@@ -92,6 +92,20 @@ describe('search 歌单：未声明 supportedSearchType 的旧插件回退 sheet
         expect(search.mock.calls).toEqual([['q', 2, 'sheet']]);
     });
 
+    it('回退歌单搜索类型时保留搜索源 ID', async () => {
+        const search = jest.fn(async (_q: string, _p: number, type: string) =>
+            type === 'sheet' ? hit : empty,
+        );
+        const methods = methodsOf({ search });
+
+        await methods.search('q', 1, 'playlist', 'catalog-a');
+
+        expect(search.mock.calls).toEqual([
+            ['q', 1, 'playlist', 'catalog-a'],
+            ['q', 1, 'sheet', 'catalog-a'],
+        ]);
+    });
+
     it('playlist 有结果 → 记住 playlist，之后空结果也不再试 sheet', async () => {
         const search = jest
             .fn()

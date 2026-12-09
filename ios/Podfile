@@ -17,7 +17,7 @@ if linkage != nil
   use_frameworks! :linkage => linkage.to_sym
 end
 
-target 'MusicFree' do
+target 'OpenMusic' do
   use_expo_modules!
 
   # 用 expo autolinking 提供的 react-native-config（含 expo 模块的原生依赖）

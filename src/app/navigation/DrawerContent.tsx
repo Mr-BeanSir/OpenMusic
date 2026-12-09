@@ -45,6 +45,7 @@ type DrawerRoute =
     | 'BackupRestore'
     | 'Appearance'
     | 'Settings'
+    | 'VisibilitySettings'
     | 'About'
     | Extract<keyof DevStackParamList, `Dev${string}`>;
 
@@ -240,7 +241,7 @@ export function DrawerContent(props: DrawerContentComponentProps) {
                 >
                     <View style={styles.brand}>
                         <Text size="2xl" weight="bold">
-                            MusicFree
+                            OpenMusic
                         </Text>
                     </View>
 
@@ -271,6 +272,11 @@ export function DrawerContent(props: DrawerContentComponentProps) {
                         // 开面板不关抽屉：关抽屉会触发导航 onStateChange → closeBlockingOverlays
                         // 把刚开的面板一并清掉；面板盖在抽屉之上，dismiss 后抽屉仍在
                         onPress={() => showLanguagePicker()}
+                    />
+                    <DrawerRow
+                        icon="list-checks"
+                        label={t('home.drawer.visibility')}
+                        onPress={() => go('VisibilitySettings')}
                     />
 
                     <View style={styles.gap} />

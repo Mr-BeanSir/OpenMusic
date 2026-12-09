@@ -100,8 +100,9 @@ async function callPluginMethod<R>(
 /** 装配类型化方法门面：外部调用点拿到 PluginMethods 的完整类型，归口内部统一走 callPluginMethod */
 export function buildMethods(ctx: MethodContext): PluginMethods {
     return {
-        search: (query, page, type) =>
-            callPluginMethod(ctx, 'search', [query, page, type]),
+        getSearchSources: () => callPluginMethod(ctx, 'getSearchSources', []),
+        search: (query, page, type, sourceId) =>
+            callPluginMethod(ctx, 'search', [query, page, type, sourceId]),
         getMediaSource: (item, quality) =>
             callPluginMethod(ctx, 'getMediaSource', [item, quality]),
         getMusicInfo: item => callPluginMethod(ctx, 'getMusicInfo', [item]),
@@ -112,6 +113,30 @@ export function buildMethods(ctx: MethodContext): PluginMethods {
             callPluginMethod(ctx, 'getArtistWorks', [item, page, type]),
         getPlaylistInfo: (item, page) =>
             callPluginMethod(ctx, 'getPlaylistInfo', [item, page]),
+        getUserPlaylists: page =>
+            callPluginMethod(ctx, 'getUserPlaylists', [page]),
+        getFavoritePlaylists: page =>
+            callPluginMethod(ctx, 'getFavoritePlaylists', [page]),
+        getFavoriteMusic: page =>
+            callPluginMethod(ctx, 'getFavoriteMusic', [page]),
+        createUserPlaylist: input =>
+            callPluginMethod(ctx, 'createUserPlaylist', [input]),
+        updateUserPlaylist: (item, patch) =>
+            callPluginMethod(ctx, 'updateUserPlaylist', [item, patch]),
+        deleteUserPlaylist: item =>
+            callPluginMethod(ctx, 'deleteUserPlaylist', [item]),
+        addMusicToUserPlaylist: (item, items) =>
+            callPluginMethod(ctx, 'addMusicToUserPlaylist', [item, items]),
+        removeMusicFromUserPlaylist: (item, refs) =>
+            callPluginMethod(ctx, 'removeMusicFromUserPlaylist', [item, refs]),
+        isMusicFavorite: item =>
+            callPluginMethod(ctx, 'isMusicFavorite', [item]),
+        setMusicFavorite: (item, favorite) =>
+            callPluginMethod(ctx, 'setMusicFavorite', [item, favorite]),
+        setPlaylistFavorite: (item, favorite) =>
+            callPluginMethod(ctx, 'setPlaylistFavorite', [item, favorite]),
+        isPlaylistFavorite: item =>
+            callPluginMethod(ctx, 'isPlaylistFavorite', [item]),
         getTopLists: () => callPluginMethod(ctx, 'getTopLists', []),
         getTopListDetail: (item, page) =>
             callPluginMethod(ctx, 'getTopListDetail', [item, page]),

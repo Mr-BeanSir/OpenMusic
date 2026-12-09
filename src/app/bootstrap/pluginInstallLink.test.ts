@@ -123,11 +123,11 @@ describe('插件一键安装', () => {
         jest.mocked(navigationRef.navigate).mockClear();
     });
 
-    it('musicfree://install/ 多个地址：逗号分隔、逐个解码，确认后依次安装', async () => {
+    it('openmusic://install/ 多个地址：逗号分隔、逐个解码，确认后依次安装', async () => {
         const a = 'https://ex.com/a.js';
         const b = 'https://ex.com/b.js?x=1,2';
         emitUrl(
-            `musicfree://install/${encodeURIComponent(a)},${encodeURIComponent(
+            `openmusic://install/${encodeURIComponent(a)},${encodeURIComponent(
                 b,
             )}`,
         );

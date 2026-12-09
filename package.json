@@ -1,5 +1,5 @@
 {
-  "name": "MusicFree",
+  "name": "OpenMusic",
   "version": "1.0.1",
   "private": true,
   "license": "AGPL-3.0-only",
@@ -106,11 +106,11 @@
     "node": ">= 22.22.1"
   },
   "codegenConfig": {
-    "name": "MusicFreeSpecs",
+    "name": "OpenMusicSpecs",
     "type": "modules",
     "jsSrcsDir": "src/native/specs",
     "android": {
-      "javaPackageName": "fun.upup.musicfree.specs"
+      "javaPackageName": "cn.douboke.openmusic.specs"
     },
     "ios": {
       "modulesProvider": {

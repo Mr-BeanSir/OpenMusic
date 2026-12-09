@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { definePanel, showToast } from '@/components/overlay';
@@ -10,8 +11,8 @@ import { history } from '@/core/history';
 import { localMusic } from '@/core/localMusic';
 import { mediaMeta } from '@/core/mediaMeta';
 import { player, usePlaybackRate } from '@/core/player';
-import { playlist, useIsFavorite } from '@/core/playlist';
-import { usePlugin } from '@/core/plugin';
+import { playlist } from '@/core/playlist';
+import { pluginQueryKey, usePlugin } from '@/core/plugin';
 import { layout, space } from '@/design';
 import { useT } from '@/i18n';
 import { copyText } from '@/infra/clipboard';
@@ -22,6 +23,7 @@ import { firstNonBlank } from '@/utils/text';
 import { useRequestDownload } from '@/widgets/hooks/useRequestDownload';
 import { useSleepTimerSummary } from '@/widgets/hooks/useSleepTimerSummary';
 import { showConfirmDialog } from '@/widgets/overlays/ConfirmDialog';
+import { MusicFavoriteAction } from '@/widgets/overlays/MusicFavoriteAction';
 
 import { showAddToPlaylistPanel } from './AddToPlaylistPanel';
 import { showLyricSearchPanel } from './LyricSearchPanel';
@@ -33,7 +35,7 @@ import { showSharePosterPanel } from './SharePosterPanel';
 import { showSleepTimerPanel } from './SleepTimerPanel';
 
 import type { OverlayProps } from '@/components/overlay';
-import type { MusicItem } from '@/types';
+import type { MusicItem, PlaylistItemBase } from '@/types';
 
 /**
  * 单曲「更多」面板的调用来源
@@ -43,6 +45,7 @@ import type { MusicItem } from '@/types';
 export type MusicItemOptionsSource =
     | { kind: 'history' }
     | { kind: 'localPlaylist'; playlistId: string }
+    | { kind: 'pluginPlaylist'; playlist: PlaylistItemBase }
     | { kind: 'localLibrary' }
     | { kind: 'downloaded' }
     | { kind: 'generic' };
@@ -80,7 +83,6 @@ function MusicItemOptionsPanelView({
 }: OverlayProps<MusicItemOptionsInput, void>) {
     const { item, source, showPlaybackRate } = payload;
     const t = useT();
-    const isFavorited = useIsFavorite(item);
     const rate = usePlaybackRate();
     // 两根轴，别混：身份字段是不是本地平台 vs 设备上此刻有没有这个文件
     const isLocal = isLocalPlatform(item.platform);
@@ -90,6 +92,10 @@ function MusicItemOptionsPanelView({
     })[0];
     const hasLocalFile = localFile !== undefined;
     const plugin = usePlugin(item.platform);
+    const playlistPlugin = usePlugin(
+        source.kind === 'pluginPlaylist' ? source.playlist.platform : '',
+    );
+    const queryClient = useQueryClient();
     const requestDownload = useRequestDownload();
     const supportsComment =
         plugin?.supportedMethods.has('getMusicComments') ?? false;
@@ -126,11 +132,6 @@ function MusicItemOptionsPanelView({
     const failed = () =>
         showToast(t('feedback.operationFailed'), { type: 'error' });
 
-    // 收藏是唯一 toggle：切换后不关闭面板，让状态翻转可见
-    // 命令式读当前收藏态，避免双击时用到过期的 render 值
-    const toggleFavorite = () => {
-        playlist.toggleFavorite(item).catch(failed);
-    };
     const addToPlaylist = () => {
         // options → picker 直接替换：先关自己、再开 picker（同一事件合批进一帧）。
         // 顺序要紧：close() 会级联关掉自己「上方」的子面板，必须在 picker 入栈前先关，
@@ -201,6 +202,25 @@ function MusicItemOptionsPanelView({
             playlist
                 .removeMusicFromLocalPlaylist(source.playlistId, item)
                 .catch(failed);
+        } else if (source.kind === 'pluginPlaylist') {
+            const owner = playlistPlugin;
+            if (owner?.supportedMethods.has('removeMusicFromUserPlaylist')) {
+                owner.methods
+                    .removeMusicFromUserPlaylist(source.playlist, [item])
+                    .then(() =>
+                        queryClient.invalidateQueries({
+                            queryKey: pluginQueryKey(
+                                source.playlist.platform,
+                                'playlistInfo',
+                                owner.hash,
+                                source.playlist.id,
+                            ),
+                        }),
+                    )
+                    .catch(failed);
+            } else {
+                failed();
+            }
         }
         close();
     };
@@ -334,24 +354,7 @@ function MusicItemOptionsPanelView({
             </View>
 
             <View style={styles.quickbar}>
-                <LabeledIconButton
-                    icon={isFavorited ? 'heart-filled' : 'heart'}
-                    tone={isFavorited ? 'primary' : 'text'}
-                    // 收藏态只高亮图标，标签保持中性（与快捷条其余项一致）
-                    labelTone="text"
-                    label={
-                        isFavorited
-                            ? t('musicItemOptionsPanel.actions.favorited')
-                            : t('musicItemOptionsPanel.actions.favorite')
-                    }
-                    accessibilityLabel={
-                        isFavorited
-                            ? t('musicItemOptionsPanel.a11y.unfavorite')
-                            : t('musicItemOptionsPanel.actions.favorite')
-                    }
-                    selected={isFavorited}
-                    onPress={toggleFavorite}
-                />
+                <MusicFavoriteAction item={item} />
                 <LabeledIconButton
                     icon="folder-plus"
                     label={t('musicItemOptionsPanel.actions.addToPlaylist')}
@@ -478,6 +481,17 @@ function MusicItemOptionsPanelView({
                     />
                 ) : null}
                 {source.kind === 'localPlaylist' ? (
+                    <PanelRow
+                        icon="trash-2"
+                        label={t(
+                            'musicItemOptionsPanel.actions.removeFromPlaylist',
+                        )}
+                        onPress={removeFromPlaylist}
+                        danger
+                        separatorBefore
+                    />
+                ) : null}
+                {source.kind === 'pluginPlaylist' ? (
                     <PanelRow
                         icon="trash-2"
                         label={t(

@@ -64,6 +64,8 @@
             <category android:name="android.intent.category.BROWSABLE" />
             <data android:scheme="musicfree" android:host="app" />
             <data android:scheme="musicfree" android:host="install" />
+            <data android:scheme="openmusic" android:host="app" />
+            <data android:scheme="openmusic" android:host="install" />
         </intent-filter>
         <!-- 处理音频文件
              只按 MIME 匹配：filter 未声明 host 时 Android 会忽略全部 path 属性，
@@ -118,9 +120,9 @@
       </activity>
 
       <!-- Media3 前台播放服务（媒体库会话）。exported=true 供系统媒体中心 / 语音助手 / 车机发现绑定；
-           controller 准入与浏览权限由 MusicFreeSessionCallback.onConnect 控制。 -->
+           controller 准入与浏览权限由 OpenMusicSessionCallback.onConnect 控制。 -->
       <service
-        android:name=".audio.MusicFreeAudioService"
+        android:name=".audio.OpenMusicAudioService"
         android:exported="true"
         android:foregroundServiceType="mediaPlayback">
         <intent-filter>
@@ -185,7 +187,7 @@
 
       <!-- 下载前台服务：dataSync 类型，仅活动下载时存在 -->
       <service
-        android:name=".download.MusicFreeDownloadService"
+        android:name=".download.OpenMusicDownloadService"
         android:enabled="true"
         android:exported="false"
         android:foregroundServiceType="dataSync" />

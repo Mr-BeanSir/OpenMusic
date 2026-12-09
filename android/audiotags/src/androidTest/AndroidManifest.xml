@@ -3,7 +3,7 @@
         <!-- 测试用 FileProvider：把 cacheDir 里的文件暴露成 content:// 以覆盖 content 来源 -->
         <provider
             android:name="androidx.core.content.FileProvider"
-            android:authorities="fun.upup.musicfree.audiotags.test.fileprovider"
+            android:authorities="cn.douboke.openmusic.audiotags.test.fileprovider"
             android:exported="false"
             android:grantUriPermissions="true">
             <meta-data

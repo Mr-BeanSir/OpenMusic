@@ -169,7 +169,7 @@ jobjectArray makeStringArray(JNIEnv* env, jclass strCls, const std::vector<std::
 extern "C" {
 
 JNIEXPORT jobject JNICALL
-Java_fun_upup_musicfree_audiotags_TagLibNative_nativeReadTags(JNIEnv* env, jobject /*thiz*/, jint fd) {
+Java_cn_douboke_openmusic_audiotags_TagLibNative_nativeReadTags(JNIEnv* env, jobject /*thiz*/, jint fd) {
     mt::ReadResult r;
     try {
         r = mt::readTags(static_cast<int>(fd));  // 无论成败，C++ 内 FileStream 析构关闭 fd
@@ -179,8 +179,8 @@ Java_fun_upup_musicfree_audiotags_TagLibNative_nativeReadTags(JNIEnv* env, jobje
     try {
         jclass strCls = env->FindClass("java/lang/String");
         jclass strArrCls = env->FindClass("[Ljava/lang/String;");
-        jclass apCls = env->FindClass("fun/upup/musicfree/audiotags/AudioProps");
-        jclass resCls = env->FindClass("fun/upup/musicfree/audiotags/NativeTagResult");
+        jclass apCls = env->FindClass("cn/douboke/openmusic/audiotags/AudioProps");
+        jclass resCls = env->FindClass("cn/douboke/openmusic/audiotags/NativeTagResult");
         if (!strCls || !strArrCls || !apCls || !resCls) {
             env->ExceptionClear();
             return nullptr;
@@ -188,7 +188,7 @@ Java_fun_upup_musicfree_audiotags_TagLibNative_nativeReadTags(JNIEnv* env, jobje
         jmethodID apCtor = env->GetMethodID(apCls, "<init>", "(JJJI)V");
         jmethodID resCtor = env->GetMethodID(
             resCls, "<init>",
-            "(I[Ljava/lang/String;[[Ljava/lang/String;Lfun/upup/musicfree/audiotags/AudioProps;Z)V");
+            "(I[Ljava/lang/String;[[Ljava/lang/String;Lcn/douboke/openmusic/audiotags/AudioProps;Z)V");
         if (!apCtor || !resCtor) {
             env->ExceptionClear();
             return nullptr;
@@ -234,7 +234,7 @@ Java_fun_upup_musicfree_audiotags_TagLibNative_nativeReadTags(JNIEnv* env, jobje
 }
 
 JNIEXPORT jobject JNICALL
-Java_fun_upup_musicfree_audiotags_TagLibNative_nativeReadPrimaryCover(
+Java_cn_douboke_openmusic_audiotags_TagLibNative_nativeReadPrimaryCover(
     JNIEnv* env, jobject /*thiz*/, jint fd) {
     mt::CoverResult r;
     try {
@@ -243,13 +243,13 @@ Java_fun_upup_musicfree_audiotags_TagLibNative_nativeReadPrimaryCover(
         return nullptr;  // Kotlin 侧把 null 视作 Io
     }
     try {
-        jclass crCls = env->FindClass("fun/upup/musicfree/audiotags/CoverReadResult");
+        jclass crCls = env->FindClass("cn/douboke/openmusic/audiotags/CoverReadResult");
         if (!crCls) {
             env->ExceptionClear();
             return nullptr;
         }
         jmethodID crCtor = env->GetMethodID(
-            crCls, "<init>", "(ILfun/upup/musicfree/audiotags/CoverBytes;)V");
+            crCls, "<init>", "(ILcn/douboke/openmusic/audiotags/CoverBytes;)V");
         if (!crCtor) {
             env->ExceptionClear();
             return nullptr;
@@ -257,7 +257,7 @@ Java_fun_upup_musicfree_audiotags_TagLibNative_nativeReadPrimaryCover(
 
         jobject coverObj = nullptr;
         if (r.err == mt::ErrorCode::Ok && r.present) {
-            jclass cbCls = env->FindClass("fun/upup/musicfree/audiotags/CoverBytes");
+            jclass cbCls = env->FindClass("cn/douboke/openmusic/audiotags/CoverBytes");
             jmethodID cbCtor =
                 cbCls ? env->GetMethodID(cbCls, "<init>",
                                          "([BLjava/lang/String;Ljava/lang/String;)V")
@@ -296,7 +296,7 @@ Java_fun_upup_musicfree_audiotags_TagLibNative_nativeReadPrimaryCover(
 }
 
 JNIEXPORT jint JNICALL
-Java_fun_upup_musicfree_audiotags_TagLibNative_nativeWriteTags(
+Java_cn_douboke_openmusic_audiotags_TagLibNative_nativeWriteTags(
     JNIEnv* env, jobject /*thiz*/, jint fd,
     jobjectArray setKeys, jobjectArray setValues, jobjectArray removeFields,
     jint coverOp, jbyteArray cover, jstring coverMime) {

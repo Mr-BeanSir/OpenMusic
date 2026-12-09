@@ -1,10 +1,16 @@
-import { useInfiniteQuery } from '@tanstack/react-query';
+import { useNavigation } from '@react-navigation/native';
+import {
+    useInfiniteQuery,
+    useQuery,
+    useQueryClient,
+} from '@tanstack/react-query';
 import { useCallback, useMemo, useState } from 'react';
 
 import { showToast } from '@/components/overlay';
 import { playlist, useIsPlaylistStarred } from '@/core/playlist';
 import { pluginQueryKey, usePlugin } from '@/core/plugin';
 import { useT } from '@/i18n';
+import { stash } from '@/infra/stash';
 import { mediaKey } from '@/utils/media';
 import { firstNonBlank } from '@/utils/text';
 
@@ -23,7 +29,7 @@ import type { MusicItemOptionsSource } from '@/widgets/overlays/MusicItemOptions
 /** 无数据时返回稳定空引用，避免每次渲染新数组触发 widget 重渲染 */
 const EMPTY_LIST: readonly MusicItem[] = [];
 
-/** 远程歌单单曲「更多」= 通用来源（无「从集合移除」）；模块级常量保引用稳定，避免翻页态变化时 renderItem 失稳 */
+/** 无单曲上下文菜单需要时使用稳定引用，避免分页重渲时 renderItem 失稳 */
 const GENERIC_ITEM_OPTIONS: MusicItemOptionsSource = { kind: 'generic' };
 
 /** 无 item 时的占位 ref：useIsPlaylistStarred 恒返回未收藏 */
@@ -41,7 +47,18 @@ export function usePluginPlaylistSource(
     pending: boolean,
 ): MusicCollectionSource {
     const t = useT();
+    const navigation = useNavigation();
     const plugin = usePlugin(item?.platform ?? '');
+    const queryClient = useQueryClient();
+    const pluginItemOptions = useMemo<MusicItemOptionsSource>(
+        () =>
+            item &&
+            plugin?.supportedMethods.has('removeMusicFromUserPlaylist') &&
+            item.platform === plugin.platform
+                ? { kind: 'pluginPlaylist', playlist: item }
+                : GENERIC_ITEM_OPTIONS,
+        [item, plugin],
+    );
     const canLoad = item != null && plugin != null;
 
     // 收藏：ref 取 item 的 platform+id（无 item 用占位、恒未收藏）；isStarPending 给 widget 显示切换 Spinner
@@ -51,6 +68,35 @@ export function usePluginPlaylistSource(
     );
     const isStarred = useIsPlaylistStarred(ref);
     const [isStarPending, setIsStarPending] = useState(false);
+    const pluginStarSupported =
+        plugin?.collectionCapabilities?.favorites === true &&
+        plugin.supportedMethods.has('isPlaylistFavorite') &&
+        plugin.supportedMethods.has('setPlaylistFavorite');
+    const starQueryKey = useMemo(
+        () =>
+            pluginQueryKey(
+                item?.platform,
+                'favoritePlaylistStatus',
+                plugin?.hash,
+                item?.id,
+            ),
+        [item?.id, item?.platform, plugin?.hash],
+    );
+    const pluginStarQuery = useQuery({
+        queryKey: starQueryKey,
+        enabled:
+            pluginStarSupported &&
+            item !== undefined &&
+            plugin?.supportedMethods.has('isPlaylistFavorite') === true,
+        staleTime: 60_000,
+        queryFn: () =>
+            plugin && item
+                ? plugin.methods.isPlaylistFavorite(item)
+                : Promise.resolve(false),
+    });
+    const displayedStarred = pluginStarSupported
+        ? pluginStarQuery.data ?? false
+        : isStarred;
 
     const queryKey = useMemo(
         () =>
@@ -156,9 +202,27 @@ export function usePluginPlaylistSource(
             return;
         }
         setIsStarPending(true);
-        const op = isStarred
-            ? playlist.unstarPlaylist(ref)
-            : playlist.starPlaylist(meta);
+        const op =
+            pluginStarSupported && plugin
+                ? plugin.methods
+                      .setPlaylistFavorite(meta, !displayedStarred)
+                      .then(() => {
+                          queryClient.setQueryData(
+                              starQueryKey,
+                              !displayedStarred,
+                          );
+                          return queryClient.invalidateQueries({
+                              queryKey: pluginQueryKey(
+                                  meta.platform,
+                                  'collectionPlaylists',
+                                  plugin.hash,
+                                  'starred',
+                              ),
+                          });
+                      })
+                : displayedStarred
+                ? playlist.unstarPlaylist(ref)
+                : playlist.starPlaylist(meta);
         op.then(
             () => setIsStarPending(false),
             () => {
@@ -166,7 +230,16 @@ export function usePluginPlaylistSource(
                 showToast(t('feedback.operationFailed'), { type: 'error' });
             },
         );
-    }, [isStarred, meta, ref, t]);
+    }, [
+        displayedStarred,
+        meta,
+        plugin,
+        pluginStarSupported,
+        queryClient,
+        ref,
+        starQueryKey,
+        t,
+    ]);
 
     let listState: CollectionListState;
     if (pending || (canLoad && isLoading)) {
@@ -193,12 +266,46 @@ export function usePluginPlaylistSource(
             : undefined,
         star: item
             ? {
-                  isStarred,
+                  isStarred: displayedStarred,
                   isPending: isStarPending,
                   onToggle: toggleStar,
               }
             : undefined,
-        overflowActions: [],
-        itemOptionsSource: GENERIC_ITEM_OPTIONS,
+        overflowActions: [
+            ...(canLoad &&
+            meta &&
+            plugin.supportedMethods.has('removeMusicFromUserPlaylist')
+                ? [
+                      {
+                          label: t('musicCollectionDetail.batchManage'),
+                          icon: 'list-checks' as const,
+                          onPress: () =>
+                              navigation.navigate('MusicSelection', {
+                                  kind: 'pluginPlaylist',
+                                  platform: plugin.platform,
+                                  ticket: stash({
+                                      playlist: meta,
+                                      musicList: [...musicList],
+                                  }),
+                              }),
+                      },
+                  ]
+                : []),
+            ...(meta &&
+            (plugin?.supportedMethods.has('updateUserPlaylist') ||
+                plugin?.supportedMethods.has('deleteUserPlaylist'))
+                ? [
+                      {
+                          label: t('common.edit'),
+                          icon: 'pencil' as const,
+                          onPress: () =>
+                              navigation.navigate('PluginUserPlaylistEditor', {
+                                  ticket: stash(meta),
+                              }),
+                      },
+                  ]
+                : []),
+        ],
+        itemOptionsSource: pluginItemOptions,
     };
 }

@@ -241,6 +241,7 @@ export const pluginModuleNames: readonly string[] = Object.freeze([
 
 /** 归口方法名：探测 definition 实现了哪些 */
 const METHOD_NAMES: (keyof PluginMethods)[] = [
+    'getSearchSources',
     'search',
     'getMediaSource',
     'getMusicInfo',
@@ -248,6 +249,18 @@ const METHOD_NAMES: (keyof PluginMethods)[] = [
     'getAlbumInfo',
     'getArtistWorks',
     'getPlaylistInfo',
+    'getUserPlaylists',
+    'getFavoritePlaylists',
+    'getFavoriteMusic',
+    'createUserPlaylist',
+    'updateUserPlaylist',
+    'deleteUserPlaylist',
+    'addMusicToUserPlaylist',
+    'removeMusicFromUserPlaylist',
+    'isMusicFavorite',
+    'setMusicFavorite',
+    'setPlaylistFavorite',
+    'isPlaylistFavorite',
     'getTopLists',
     'getTopListDetail',
     'getRecommendPlaylistTags',

@@ -139,6 +139,9 @@ it('切歌时歌词模块先清空：只推出新曲的空行，上一首的两�
             isFavorite: () => false,
             subscribeFavoriteChange: () => () => undefined,
         } as unknown as IPlaylist,
+        pluginManager: {
+            getByPlatform: () => undefined,
+        } as unknown as IPluginManager,
     });
 
     // bootstrap 的顺序：歌词先、小部件后

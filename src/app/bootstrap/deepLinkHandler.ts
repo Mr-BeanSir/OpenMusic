@@ -17,7 +17,12 @@ import {
 
 const FILE_URL = /^(?:content|file):\/\//i;
 /** 桌面小部件点封面 / 标题时打开的应用内入口（原生 WidgetIntents 发出） */
-const NOW_PLAYING_URL = 'musicfree://app/now-playing';
+const NOW_PLAYING_URL = 'openmusic://app/now-playing';
+const LEGACY_NOW_PLAYING_URL = 'musicfree://app/now-playing';
+
+function isNowPlayingUrl(url: string): boolean {
+    return url === NOW_PLAYING_URL || url === LEGACY_NOW_PLAYING_URL;
+}
 
 let listening = false;
 let enabled = false;
@@ -69,7 +74,7 @@ export function activateDeepLinkHandling(): void {
 function enqueue(url: string): void {
     if (
         !FILE_URL.test(url) &&
-        url !== NOW_PLAYING_URL &&
+        !isNowPlayingUrl(url) &&
         !isPluginInstallLink(url)
     ) {
         return;
@@ -82,7 +87,7 @@ function enqueue(url: string): void {
 }
 
 function schedule(url: string): void {
-    if (url === NOW_PLAYING_URL) {
+    if (isNowPlayingUrl(url)) {
         // 排在已入队的打开文件之后：先换歌再跳页，免得落到旧曲的正在播放页
         handling = handling
             .then(openNowPlayingIfRequested)

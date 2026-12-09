@@ -215,13 +215,13 @@ async function legacyPlaylistSearch(
     args: unknown[],
     memo: SearchMemo,
 ): Promise<unknown> {
-    const [query, page, type] = args;
+    const [query, page, type, ...remainingArgs] = args;
     if (type !== 'playlist') {
         return call(args);
     }
     const remembered = memo.playlistSearchType;
     if (remembered) {
-        return call([query, page, remembered]);
+        return call([query, page, remembered, ...remainingArgs]);
     }
     let first: unknown;
     let firstError: { error: unknown } | undefined;
@@ -251,7 +251,7 @@ async function legacyPlaylistSearch(
     try {
         // 用户正看着搜索页，前台 JS 计时足够
         second = await withTimeout(
-            call([query, page, 'sheet']),
+            call([query, page, 'sheet', ...remainingArgs]),
             SHEET_SEARCH_PROBE_TIMEOUT_MS,
             { runInBackground: false },
         );

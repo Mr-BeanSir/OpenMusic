@@ -17,6 +17,7 @@ export function useSearchResults<T extends MediaType>(
     plugin: Plugin | undefined,
     type: T,
     query: string,
+    sourceId?: string,
 ) {
     const queryClient = useQueryClient();
     const queryKey = useMemo(
@@ -25,10 +26,11 @@ export function useSearchResults<T extends MediaType>(
                 plugin?.platform,
                 'search',
                 plugin?.hash,
+                sourceId,
                 type,
                 query,
             ),
-        [plugin?.platform, plugin?.hash, type, query],
+        [plugin?.platform, plugin?.hash, sourceId, type, query],
     );
     // 空词 / 无来源不搜：enabled 挡自动请求，refresh 手动路径也要同条件早退
     // （TanStack 的 enabled:false 只挡自动 fetch，手动 refetch 仍会打）
@@ -50,7 +52,7 @@ export function useSearchResults<T extends MediaType>(
         initialPageParam: 1,
         queryFn: ({ pageParam }): Promise<SearchResult<T>> =>
             plugin
-                ? plugin.methods.search(query, pageParam, type)
+                ? plugin.methods.search(query, pageParam, type, sourceId)
                 : Promise.resolve({ data: [] }),
         // normalizer 已把 isEnd 兜为 boolean（缺省 = true = 到底）；直接信协议，未到底才取下一页
         getNextPageParam: (last, all) =>

@@ -208,6 +208,7 @@ const SETTINGS_WHITELIST: readonly Exclude<
     'basic.maxCacheSize',
     'basic.maxHistoryLen',
     'playlist.defaultMusicSortMode',
+    'playlist.hiddenPlatforms',
     'basic.clickMusicInSearch',
     'basic.musicDetailAwake',
     'musicDetail.defaultView',

@@ -317,6 +317,43 @@ function transfer(over: Partial<PluginsTransfer> = {}): PluginsTransfer {
 }
 
 describe('网络地址安装：先看内容再决定怎么装', () => {
+    it('安装时把歌单能力和搜索源声明保存到 pending 元数据', async () => {
+        const manager = await setupFresh();
+        const definition = {
+            platform: 'musicdou',
+            collectionCapabilities: { mine: true, favorites: true },
+            searchSources: [
+                {
+                    id: 'main',
+                    name: '主站',
+                    supportedTypes: ['music', 'album'],
+                },
+            ],
+        };
+        routeHttp({ 'https://ex/musicdou.js': JSON.stringify(definition) });
+
+        await manager.installFromUrl('https://ex/musicdou.js');
+
+        expect(manager.getByPlatform('musicdou')).toMatchObject({
+            collectionCapabilities: { mine: true, favorites: true },
+            searchSources: [
+                {
+                    id: 'main',
+                    name: '主站',
+                    supportedTypes: ['music', 'album'],
+                },
+            ],
+        });
+        expect(
+            JSON.parse(
+                registry.get('plugin-meta')!.getString('musicdou.meta')!,
+            ),
+        ).toMatchObject({
+            collectionCapabilities: { mine: true, favorites: true },
+            searchSources: definition.searchSources,
+        });
+    });
+
     it('订阅清单只收非空字符串地址并去掉首尾空白，脏条目略过', async () => {
         const manager = await setupFresh();
         routeHttp({

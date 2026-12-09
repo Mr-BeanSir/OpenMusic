@@ -5,7 +5,8 @@ import { firstNonBlank } from '@/utils/text';
 import { showConfirmDialog } from '@/widgets/overlays/ConfirmDialog';
 
 import type { IconName } from '@/components/ui/icons.generated';
-import type { MediaRef } from '@/types';
+import type { Plugin } from '@/core/plugin';
+import type { MediaRef, PlaylistItemBase } from '@/types';
 
 /** 编辑范围：本地歌单 / 收藏歌单，两者独立编辑、互不影响 */
 export type PlaylistEditorTab = 'local' | 'starred';
@@ -25,6 +26,8 @@ export interface PlaylistEditorRow {
     artist?: string;
     /** 收藏歌单的音源平台 */
     sourceLabel?: string;
+    /** 插件自有歌单快照；只供插件删除方法使用，不进入 UI 投影 */
+    playlist?: PlaylistItemBase;
 }
 
 /** 底部批量动作的完整描述：本地=删除（危险），收藏=取消收藏（中性） */
@@ -38,7 +41,7 @@ export interface PlaylistEditorAction {
 export interface PlaylistEditorSource {
     loadInitial(): Promise<readonly PlaylistEditorRow[]>;
     /** 按新序即时落库 */
-    reorder(order: readonly PlaylistEditorRow[]): Promise<void>;
+    reorder?(order: readonly PlaylistEditorRow[]): Promise<void>;
     /** 移除选中项：内含二次确认；true=已移除、false=用户取消 */
     remove(rows: readonly PlaylistEditorRow[]): Promise<boolean>;
     /** 底部动作的呈现描述 */
@@ -146,9 +149,79 @@ function starredPlaylistSource(): PlaylistEditorSource {
     };
 }
 
+/** 插件自有歌单：支持批量删除，不提供本地排序 */
+function pluginPlaylistSource(
+    plugin: Plugin | undefined,
+    onChanged: () => Promise<unknown>,
+): PlaylistEditorSource {
+    return {
+        loadInitial: async () => {
+            if (!plugin || !plugin.supportedMethods.has('getUserPlaylists')) {
+                throw new Error('插件歌单不可用');
+            }
+            const playlists: PlaylistItemBase[] = [];
+            for (let page = 1; ; page += 1) {
+                const result = await plugin.methods.getUserPlaylists(page);
+                playlists.push(...(result.data ?? []));
+                if (result.isEnd !== false) {
+                    break;
+                }
+            }
+            return playlists.map(item => ({
+                key: mediaKey(item),
+                title: firstNonBlank(item.title) ?? '',
+                musicCount:
+                    typeof item.worksNum === 'number'
+                        ? item.worksNum
+                        : undefined,
+                sourceLabel: item.platform,
+                playlist: item,
+            }));
+        },
+        remove: async rows => {
+            if (!plugin || !plugin.supportedMethods.has('deleteUserPlaylist')) {
+                throw new Error('插件不支持删除自有歌单');
+            }
+            const ok = await showConfirmDialog({
+                title: t('playlistEditor.deletePlaylists.title'),
+                message: t('playlistEditor.deletePlaylists.message', {
+                    count: rows.length,
+                }),
+                confirmText: t('common.delete'),
+                danger: true,
+            });
+            if (!ok) {
+                return false;
+            }
+            try {
+                for (const row of rows) {
+                    if (!row.playlist) {
+                        throw new SnapshotConflictError();
+                    }
+                    await plugin.methods.deleteUserPlaylist(row.playlist);
+                }
+            } finally {
+                await onChanged();
+            }
+            return true;
+        },
+        action: {
+            labelKey: 'playlistEditor.deletePlaylist',
+            icon: 'trash-2',
+            danger: true,
+        },
+    };
+}
+
 /** 按 tab 现造数据源（非 hook）：两者差异全封装在各自 source 内，页面零 tab 分支 */
 export function getPlaylistEditorSource(
     tab: PlaylistEditorTab,
+    platform?: string,
+    plugin?: Plugin,
+    onPluginPlaylistsChanged: () => Promise<unknown> = () => Promise.resolve(),
 ): PlaylistEditorSource {
+    if (platform && tab === 'local') {
+        return pluginPlaylistSource(plugin, onPluginPlaylistsChanged);
+    }
     return tab === 'local' ? localPlaylistSource() : starredPlaylistSource();
 }

@@ -58,6 +58,8 @@ export interface ConfigSchema {
         | 'albumDesc'
         | 'addedAt'
         | 'addedAtDesc';
+    /** 首页歌单区隐藏的平台身份；未列出的平台默认显示 */
+    'playlist.hiddenPlatforms': string[];
     /** 搜索：点单曲的行为——playMusic=仅播放该曲；playMusicAndReplace=用当前来源结果替换队列并播放（legacy wire 冻结） */
     'basic.clickMusicInSearch': 'playMusic' | 'playMusicAndReplace';
     /** 界面：停留在正在播放页时保持屏幕常亮 */
@@ -192,6 +194,7 @@ export const configDefaults: Partial<ConfigSchema> = {
     'basic.maxHistoryLen': 50,
     /** 歌单默认按加入时间倒序：第一首=最近加入、封面随之 */
     'playlist.defaultMusicSortMode': 'addedAtDesc',
+    'playlist.hiddenPlatforms': [],
     'basic.clickMusicInSearch': 'playMusic',
     'basic.musicDetailAwake': false,
     'musicDetail.defaultView': 'cover',
@@ -270,6 +273,10 @@ export const configRules = {
         'addedAt',
         'addedAtDesc',
     ),
+    'playlist.hiddenPlatforms': (
+        value: unknown,
+    ): value is ConfigSchema['playlist.hiddenPlatforms'] =>
+        Array.isArray(value) && value.every(isNonEmptyString),
     'basic.clickMusicInSearch': oneOf('playMusic', 'playMusicAndReplace'),
     'basic.musicDetailAwake': isBoolean,
     'musicDetail.defaultView': oneOf('cover', 'lyric'),

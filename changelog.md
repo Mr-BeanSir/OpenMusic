@@ -6,8 +6,19 @@
 
 ## [Unreleased]
 
+### 新增
+
+- 支持按平台查看“我的”和“收藏”歌单。
+- 支持查看 MusicDou 收藏歌单和收藏公开歌单（需要插件支持）。
+- 支持插件新建和删除自有歌单（需要插件支持）。
+- 支持按插件和搜索源筛选搜索结果。
+- 支持显示或隐藏歌单平台。
+- 支持由插件管理单曲收藏和远程歌单曲目。
+
 ### 变更
 
+- 搜索源支持由插件动态获取。
+- 首页歌单平台标签行去掉“平台”文字。
 - 更新说明在条目左侧显示分类标签，条目间距也加大了。
 
 ### 修复
@@ -15,15 +26,29 @@
 - 修复部分模拟器上全新安装 1.0.1 后应用无法启动的问题（#740）
 - 修复逐字歌词中无时间戳的译文或音译遇到空行时错位的问题
 - 修复网络慢时安装插件或同步订阅失败、重试也失败的问题（#731）
+- 修复插件自有歌单未显示在“我的”标签的问题。
+- 修复刷新未重新获取插件歌单的问题。
 
 ### 开发者
 
+- 扩展插件协议，支持歌单管理能力和动态搜索源。
 - 补全类型前缀并去重，应用内说明不再带末尾 issue 号。
 - 新增「开发者」小节，仅入更新日志和 Release，不进弹窗；纯开发者版可发版。
 - 发布时对超过中文 40 字或英文 100 字符的条目发出非阻塞警告。
 
+### Added
+
+- Browse My and Starred playlists by platform.
+- Browse MusicDou starred playlists and star public playlists (requires plugin support).
+- Create or delete plugin-owned playlists where supported.
+- Choose a plugin and search source for search results.
+- Show or hide playlist platforms.
+- Manage track favorites and remote playlist contents through plugins.
+
 ### Changed
 
+- Search sources can be loaded dynamically by plugins.
+- Remove the “Platforms” label from the home playlist row.
 - Update notes show category tags on the left and leave more space between entries.
 
 ### Fixed
@@ -31,9 +56,12 @@
 - The app failed to launch after a fresh install of 1.0.1 on some emulators (#740)
 - Untimed translations or romanizations became misaligned at blank lines in word-by-word lyrics
 - Plugin installs or subscription syncs failed on slow connections, even after retrying (#731)
+- Plugin-owned playlists were missing from the Mine tab.
+- Refresh did not reload plugin playlists on Home.
 
 ### Developers
 
+- Extend plugin declarations for collection management and dynamic search sources.
 - Tag every entry, dedupe type words, and drop trailing issue refs from in-app notes.
 - Add Developers section: changelog and GitHub Release only, not app dialog; dev-only releases work.
 - Warn without blocking release when entries exceed 40 Chinese or 100 English characters.

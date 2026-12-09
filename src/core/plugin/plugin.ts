@@ -3,7 +3,11 @@
  * 无定时器、无 Initializing/Loading 中间态；纯事件驱动（首次使用触发编译）
  */
 import { buildMethods, type MethodAdapter } from './methods';
-import { normalizeSearchTypes } from './normalizer';
+import {
+    normalizeCollectionCapabilities,
+    normalizeSearchSources,
+    normalizeSearchTypes,
+} from './normalizer';
 import { compile, createSandboxEnv } from './sandbox';
 
 import type {
@@ -36,6 +40,8 @@ export class PluginImpl implements Plugin {
     readonly userVariables?: UserVariable[];
     readonly supportedMethods: ReadonlySet<keyof PluginMethods>;
     readonly supportedSearchTypes?: readonly MediaType[];
+    readonly collectionCapabilities?: Plugin['collectionCapabilities'];
+    readonly searchSources?: Plugin['searchSources'];
     readonly methods: PluginMethods;
 
     #state: PluginState = 'pending';
@@ -66,6 +72,10 @@ export class PluginImpl implements Plugin {
         this.supportedSearchTypes = normalizeSearchTypes(
             meta.supportedSearchTypes,
         );
+        this.collectionCapabilities = normalizeCollectionCapabilities(
+            meta.collectionCapabilities,
+        );
+        this.searchSources = normalizeSearchSources(meta.searchSources);
         this.#file = meta.file;
         this.#deps = deps;
         // setup 可播种初始态（如启动免编译判出的 versionMismatch）

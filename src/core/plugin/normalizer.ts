@@ -16,6 +16,8 @@ import type {
     PlaylistInfoResult,
     PlaylistItemBase,
     PluginDefinition,
+    PluginCollectionCapabilities,
+    PluginSearchSource,
     RecommendPlaylistTagsResult,
     RecommendTag,
     RecommendTagGroup,
@@ -267,6 +269,62 @@ export function normalizeSearchTypes(raw: unknown): MediaType[] | undefined {
     return out;
 }
 
+/** 可选歌单能力声明：只保留显式 true 的项目；无有效能力时视为未声明 */
+export function normalizeCollectionCapabilities(
+    raw: unknown,
+): PluginCollectionCapabilities | undefined {
+    if (!isRecord(raw)) {
+        return undefined;
+    }
+    const capabilities: PluginCollectionCapabilities = {
+        mine: raw.mine === true || undefined,
+        favorites: raw.favorites === true || undefined,
+        favoriteMusic: raw.favoriteMusic === true || undefined,
+    };
+    return capabilities.mine ||
+        capabilities.favorites ||
+        capabilities.favoriteMusic
+        ? capabilities
+        : undefined;
+}
+
+/** 搜索源声明不可信：规范 id/name/type，跳过重复 ID、无效名称和没有有效类型的来源 */
+export function normalizeSearchSources(
+    raw: unknown,
+): PluginSearchSource[] | undefined {
+    if (!Array.isArray(raw)) {
+        return undefined;
+    }
+    const sources: PluginSearchSource[] = [];
+    const ids = new Set<string>();
+    for (const value of raw) {
+        if (!isRecord(value)) {
+            continue;
+        }
+        const id = isNonEmptyString(value.id) ? value.id.trim() : '';
+        const name = isNonEmptyString(value.name) ? value.name.trim() : '';
+        const supportedTypes = normalizeSearchTypes(value.supportedTypes) ?? [];
+        if (!id || !name || ids.has(id) || supportedTypes.length === 0) {
+            continue;
+        }
+        ids.add(id);
+        sources.push({ id, name, supportedTypes });
+    }
+    return sources;
+}
+
+/** 分页媒体结果：缺失 isEnd 视为到底，并逐条校验 ID 与 platform */
+function normalizeMediaPage<T extends object>(
+    raw: unknown,
+    platform: string,
+): PaginationResponse<T & { platform: string }> {
+    const result = isRecord(raw) ? raw : undefined;
+    return {
+        isEnd: normalizeIsEnd(result?.isEnd),
+        data: normalizeMediaItems<T>(result?.data, platform) ?? [],
+    };
+}
+
 /**
  * 单方法规范化器（K 维强类型）：
  * - args 入参 = 该方法真实签名（调用点已知，强类型）
@@ -302,16 +360,22 @@ export interface MethodNormalizer {
 export const methodNormalizers: {
     [K in keyof PluginMethods]: TypedMethodNormalizer<K>;
 } = {
+    getSearchSources: {
+        normalizeResult: result => normalizeSearchSources(result) ?? [],
+        defaultResult: () => [],
+    },
     search: {
         // 出站：插件声明 supportedSearchType 含 'sheet'（旧插件）则把 'playlist' 换发 'sheet'
         normalizeArgs: (args, ctx) => {
-            const [query, page, type] = args;
+            const [query, page, type, sourceId] = args;
             const wireType =
                 type === 'playlist' &&
                 ctx.supportedSearchTypes?.includes('sheet')
                     ? 'sheet'
                     : type;
-            return [query, page, wireType];
+            return sourceId === undefined
+                ? [query, page, wireType]
+                : [query, page, wireType, sourceId];
         },
         normalizeResult: (result, platform) => {
             const r = result as SearchResult<MediaType> | undefined;
@@ -394,6 +458,63 @@ export const methodNormalizers: {
             }));
         },
         defaultResult: () => [] satisfies PlaylistGroup[],
+    },
+    getUserPlaylists: {
+        normalizeResult: (result, platform) =>
+            normalizeMediaPage<PlaylistItemBase>(result, platform),
+        defaultResult: () => ({ isEnd: true, data: [] }),
+    },
+    getFavoritePlaylists: {
+        normalizeResult: (result, platform) =>
+            normalizeMediaPage<PlaylistItemBase>(result, platform),
+        defaultResult: () => ({ isEnd: true, data: [] }),
+    },
+    getFavoriteMusic: {
+        normalizeResult: (result, platform) =>
+            normalizeMediaPage<MusicItem>(result, platform),
+        defaultResult: () => ({ isEnd: true, data: [] }),
+    },
+    createUserPlaylist: {
+        normalizeResult: (result, platform) =>
+            hasValidId(result)
+                ? normalizeMediaItem<PlaylistItemBase>(
+                      result as unknown as PlaylistItemBase,
+                      platform,
+                  )
+                : null,
+        defaultResult: () => null,
+    },
+    deleteUserPlaylist: {
+        normalizeResult: () => undefined,
+        defaultResult: () => undefined,
+    },
+    updateUserPlaylist: {
+        normalizeResult: () => undefined,
+        defaultResult: () => undefined,
+    },
+    addMusicToUserPlaylist: {
+        normalizeResult: () => undefined,
+        defaultResult: () => undefined,
+    },
+    removeMusicFromUserPlaylist: {
+        normalizeResult: () => undefined,
+        defaultResult: () => undefined,
+    },
+    setMusicFavorite: {
+        normalizeResult: () => undefined,
+        defaultResult: () => undefined,
+    },
+    isMusicFavorite: {
+        normalizeResult: result => result === true,
+        defaultResult: () => false,
+    },
+    setPlaylistFavorite: {
+        normalizeResult: () => undefined,
+        defaultResult: () => undefined,
+    },
+    isPlaylistFavorite: {
+        normalizeResult: result => result === true,
+        defaultResult: () => false,
     },
     getTopListDetail: {
         normalizeResult: (result, platform) => {

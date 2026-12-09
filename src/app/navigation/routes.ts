@@ -8,7 +8,9 @@ import type { MusicSelectionParams } from '@/pages/musicSelection';
 import type { PlaylistDetailParams } from '@/pages/playlistDetail';
 import type { PlaylistEditorParams } from '@/pages/playlistEditor';
 import type { PluginAlbumDetailParams } from '@/pages/pluginAlbumDetail';
+import type { PluginFavoriteMusicParams } from '@/pages/pluginFavoriteMusic';
 import type { PluginPlaylistDetailParams } from '@/pages/pluginPlaylistDetail';
+import type { PluginUserPlaylistEditorParams } from '@/pages/pluginUserPlaylistEditor';
 import type { RestoreResultParams } from '@/pages/restoreResult';
 import type { ScanSettingsParams } from '@/pages/scanSettings';
 import type { SearchInListParams } from '@/pages/searchInList';
@@ -36,6 +38,8 @@ type RootStackParamList = {
     EditLyric: EditLyricParams;
     MusicSelection: MusicSelectionParams;
     PluginAlbumDetail: PluginAlbumDetailParams;
+    PluginFavoriteMusic: PluginFavoriteMusicParams;
+    PluginUserPlaylistEditor: PluginUserPlaylistEditorParams;
     PluginPlaylistDetail: PluginPlaylistDetailParams;
     TopList: undefined;
     TopListDetail: TopListDetailParams;
@@ -46,6 +50,7 @@ type RootStackParamList = {
     RestoreResult: RestoreResultParams;
     Appearance: undefined;
     ThemeEditor: ThemeEditorParams;
+    VisibilitySettings: undefined;
     Settings: SettingsParams | undefined;
     About: undefined;
     ErrorLog: undefined;

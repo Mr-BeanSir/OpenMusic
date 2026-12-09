@@ -4,7 +4,7 @@ apply plugin: "org.jetbrains.kotlin.android"
 // RN-free 原生 tag 能力模块：TagLib 构建 + JNI + 纯 Kotlin 绑定（AudioTagStore 引擎在 M2b 补）
 // 不依赖 React Native，供前台 TurboModule 与未来后台 Service 共用
 android {
-    namespace "fun.upup.musicfree.audiotags"
+    namespace "cn.douboke.openmusic.audiotags"
     ndkVersion rootProject.ext.ndkVersion
     buildToolsVersion rootProject.ext.buildToolsVersion
     compileSdk rootProject.ext.compileSdkVersion

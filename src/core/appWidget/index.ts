@@ -12,6 +12,7 @@ import { isSameMediaRef } from '@/utils/media';
 import type { ILyric, LyricContent } from '@/core/lyric';
 import type { IPlayer } from '@/core/player';
 import type { IPlaylist } from '@/core/playlist';
+import type { IPluginManager } from '@/core/plugin';
 import type { AppWidgetBackgroundStyle } from '@/native/appWidget';
 import type { MediaRef, MusicItem } from '@/types';
 
@@ -35,6 +36,8 @@ export interface AppWidgetDeps {
     player: IPlayer;
     /** 收藏态 */
     playlist: IPlaylist;
+    /** 当前曲平台的收藏能力；插件管理器只读能力与方法，不改变媒体归属 */
+    pluginManager: IPluginManager;
 }
 
 const backgroundStyleAtom = atom<AppWidgetBackgroundStyle>('system');
@@ -51,6 +54,7 @@ export class AppWidget implements IAppWidget {
     #lyric: ILyric;
     #player: IPlayer;
     #playlist: IPlaylist;
+    #pluginManager: IPluginManager;
     #started = false;
     #current: MusicItem | null = null;
     #lines: [string, string] = ['', ''];
@@ -59,11 +63,13 @@ export class AppWidget implements IAppWidget {
     /** 上次过桥的内容（含曲目身份），相同就不再推 */
     #lastLyricKey: string | null = null;
     #lastFavoriteKey: string | null = null;
+    #favoriteGeneration = 0;
 
     constructor(deps: AppWidgetDeps) {
         this.#lyric = deps.lyric;
         this.#player = deps.player;
         this.#playlist = deps.playlist;
+        this.#pluginManager = deps.pluginManager;
     }
 
     setup(): void {
@@ -161,15 +167,58 @@ export class AppWidget implements IAppWidget {
             return;
         }
         // 失败不提示：小部件上没有承载错误的位置，收藏态推送会让按钮回到真实状态
-        this.#playlist.toggleFavorite(current).catch(() => {});
+        const plugin = this.#pluginManager.getByPlatform(current.platform);
+        if (
+            plugin?.collectionCapabilities?.favoriteMusic &&
+            plugin.supportedMethods.has('isMusicFavorite') &&
+            plugin.supportedMethods.has('setMusicFavorite')
+        ) {
+            plugin.methods
+                .isMusicFavorite(current)
+                .then(favorited =>
+                    plugin.methods.setMusicFavorite(current, !favorited),
+                )
+                .then(this.#pushFavorite)
+                .catch(() => {});
+            return;
+        }
+        this.#playlist
+            .toggleFavorite(current)
+            .then(this.#pushFavorite)
+            .catch(() => {});
     }
 
-    #pushFavorite(): void {
+    #pushFavorite = (): void => {
         const item = this.#current;
         if (!item) {
             return;
         }
-        const favorited = this.#playlist.isFavorite(item);
+        const plugin = this.#pluginManager.getByPlatform(item.platform);
+        const pluginFavorite =
+            plugin?.collectionCapabilities?.favoriteMusic === true &&
+            plugin.supportedMethods.has('isMusicFavorite') &&
+            plugin.supportedMethods.has('setMusicFavorite');
+        if (!pluginFavorite) {
+            this.#publishFavorite(item, this.#playlist.isFavorite(item));
+            return;
+        }
+        const generation = ++this.#favoriteGeneration;
+        plugin.methods
+            .isMusicFavorite(item)
+            .then(favorited => {
+                if (
+                    generation !== this.#favoriteGeneration ||
+                    !this.#current ||
+                    !isSameMediaRef(this.#current, item)
+                ) {
+                    return;
+                }
+                this.#publishFavorite(item, favorited);
+            })
+            .catch(() => {});
+    };
+
+    #publishFavorite(item: MusicItem, favorited: boolean): void {
         const key = JSON.stringify([item.platform, item.id, favorited]);
         if (key === this.#lastFavoriteKey) {
             return;

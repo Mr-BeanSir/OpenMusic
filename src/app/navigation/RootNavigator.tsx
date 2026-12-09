@@ -29,9 +29,11 @@ import MusicSelectionScreen from '@/pages/musicSelection';
 import PlaylistDetailScreen from '@/pages/playlistDetail';
 import PlaylistEditorScreen from '@/pages/playlistEditor';
 import PluginAlbumDetailScreen from '@/pages/pluginAlbumDetail';
+import PluginFavoriteMusicScreen from '@/pages/pluginFavoriteMusic';
 import PluginManagerScreen from '@/pages/pluginManager';
 import PluginPlaylistDetailScreen from '@/pages/pluginPlaylistDetail';
 import PluginSubscriptionsScreen from '@/pages/pluginSubscriptions';
+import PluginUserPlaylistEditorScreen from '@/pages/pluginUserPlaylistEditor';
 import RecommendPlaylistsScreen from '@/pages/recommendPlaylists';
 import RestoreResultScreen from '@/pages/restoreResult';
 import ScanSettingsScreen from '@/pages/scanSettings';
@@ -41,6 +43,7 @@ import SettingsScreen from '@/pages/settings';
 import ThemeEditorScreen from '@/pages/themeEditor';
 import TopListScreen from '@/pages/topList';
 import TopListDetailScreen from '@/pages/topListDetail';
+import VisibilitySettingsScreen from '@/pages/visibilitySettings';
 
 import { HomeDrawer } from './HomeDrawer';
 
@@ -109,6 +112,14 @@ export function RootNavigator() {
                 component={PluginAlbumDetailScreen}
             />
             <Stack.Screen
+                name="PluginFavoriteMusic"
+                component={PluginFavoriteMusicScreen}
+            />
+            <Stack.Screen
+                name="PluginUserPlaylistEditor"
+                component={PluginUserPlaylistEditorScreen}
+            />
+            <Stack.Screen
                 name="PluginPlaylistDetail"
                 component={PluginPlaylistDetailScreen}
             />
@@ -145,6 +156,10 @@ export function RootNavigator() {
             />
             <Stack.Screen name="Appearance" component={AppearanceScreen} />
             <Stack.Screen name="ThemeEditor" component={ThemeEditorScreen} />
+            <Stack.Screen
+                name="VisibilitySettings"
+                component={VisibilitySettingsScreen}
+            />
             <Stack.Screen name="Settings" component={SettingsScreen} />
             <Stack.Screen name="About" component={AboutScreen} />
             <Stack.Screen name="ErrorLog" component={ErrorLogScreen} />

@@ -1,4 +1,5 @@
 import { useRoute, type RouteProp } from '@react-navigation/native';
+import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useMemo, useState } from 'react';
 import { StyleSheet } from 'react-native';
 
@@ -11,6 +12,7 @@ import { ContentUnavailable } from '@/components/ui/ContentUnavailable';
 import { Loading } from '@/components/ui/Loading';
 import { ReorderableMediaList } from '@/components/ui/reorderableMediaList/ReorderableMediaList';
 import { Tabs } from '@/components/ui/Tabs';
+import { pluginQueryKey, usePlugin } from '@/core/plugin';
 import { useBackAction } from '@/hooks/useBackAction';
 import { useEditableList } from '@/hooks/useEditableList';
 import { useSelectionMode } from '@/hooks/useSelectionMode';
@@ -28,6 +30,7 @@ import type { MediaRowContent } from '@/components/ui/reorderableMediaList/types
 /** 歌单管理页参数：进入时选中的范围（本地 / 收藏） */
 export interface PlaylistEditorParams {
     tab?: PlaylistEditorTab;
+    platform?: string;
 }
 
 const rowKey = (row: PlaylistEditorRow) => row.key;
@@ -46,15 +49,35 @@ export default function PlaylistEditorScreen() {
     const [tab, setTab] = useState<PlaylistEditorTab>(
         route.params?.tab ?? 'local',
     );
+    const platform = route.params?.platform;
+    const plugin = usePlugin(platform ?? '');
+    const queryClient = useQueryClient();
+    const onPluginPlaylistsChanged = useCallback(
+        () =>
+            platform && plugin
+                ? queryClient.invalidateQueries({
+                      queryKey: pluginQueryKey(
+                          platform,
+                          'collectionPlaylists',
+                          plugin.hash,
+                          'local',
+                      ),
+                  })
+                : Promise.resolve(),
+        [platform, plugin, queryClient],
+    );
     return (
         <Screen edges={[]}>
             {/* key=tab：切范围时整体重建，数据 / 选中 / 在途写一并丢弃，杜绝跨 tab 串扰 */}
             <PlaylistEditorTabView
-                key={tab}
+                key={`${platform ?? 'local'}:${tab}`}
                 tab={tab}
+                platform={platform}
+                plugin={plugin}
                 onTab={setTab}
                 onCancel={back.onPress}
                 t={t}
+                onPluginPlaylistsChanged={onPluginPlaylistsChanged}
             />
         </Screen>
     );
@@ -63,25 +86,37 @@ export default function PlaylistEditorScreen() {
 /** 单个范围的编辑视图：自持该范围的数据与选中态 */
 function PlaylistEditorTabView({
     tab,
+    platform,
+    plugin,
     onTab,
     onCancel,
     t,
+    onPluginPlaylistsChanged,
 }: {
     tab: PlaylistEditorTab;
+    platform: string | undefined;
+    plugin: ReturnType<typeof usePlugin>;
     onTab: (tab: PlaylistEditorTab) => void;
     onCancel: () => void;
     t: ReturnType<typeof useT>;
+    onPluginPlaylistsChanged: () => Promise<unknown>;
 }) {
-    const source = useMemo(() => getPlaylistEditorSource(tab), [tab]);
+    const source = useMemo(
+        () =>
+            getPlaylistEditorSource(
+                tab,
+                platform,
+                plugin,
+                onPluginPlaylistsChanged,
+            ),
+        [onPluginPlaylistsChanged, platform, plugin, tab],
+    );
     const onWriteFailed = useCallback(
         () => showToast(t('feedback.operationFailed'), { type: 'error' }),
         [t],
     );
-    const { status, items, moveItem, applyRemoved, retry } = useEditableList(
-        source,
-        rowKey,
-        onWriteFailed,
-    );
+    const { status, items, canReorder, moveItem, applyRemoved, retry } =
+        useEditableList(source, rowKey, onWriteFailed);
     const selection = useSelectionMode(items, rowKey);
 
     // 展示文案在渲染期翻译：切语言即刷新，不被快照固化
@@ -102,13 +137,19 @@ function PlaylistEditorTabView({
         if (target.length === 0) {
             return false;
         }
-        // 确认与落地都在 source 内；false = 用户取消，保留选中好重试
-        if (!(await source.remove(target))) {
-            return false;
+        try {
+            // 确认与落地都在 source 内；false = 用户取消，保留选中好重试
+            if (!(await source.remove(target))) {
+                return false;
+            }
+            applyRemoved(target.map(rowKey));
+            return true;
+        } catch (error) {
+            // 插件批量删除可能部分成功；失败后重读远程快照，避免列表保留已删除项
+            retry();
+            throw error;
         }
-        applyRemoved(target.map(rowKey));
-        return true;
-    }, [source, selection.selectedItems, applyRemoved]);
+    }, [source, selection.selectedItems, applyRemoved, retry]);
 
     return (
         <>
@@ -136,17 +177,22 @@ function PlaylistEditorTabView({
             {/* 平板：Tab 与列表同一内容列、横屏坐在纸上；手机两层壳都原样返回 children */}
             <PaperPane width="list">
                 <ContentColumn kind="list">
-                    <Tabs
-                        items={[
-                            { key: 'local', label: t('home.playlists.local') },
-                            {
-                                key: 'starred',
-                                label: t('home.playlists.starred'),
-                            },
-                        ]}
-                        value={tab}
-                        onChange={onTab}
-                    />
+                    {platform ? null : (
+                        <Tabs
+                            items={[
+                                {
+                                    key: 'local',
+                                    label: t('home.playlists.local'),
+                                },
+                                {
+                                    key: 'starred',
+                                    label: t('home.playlists.starred'),
+                                },
+                            ]}
+                            value={tab}
+                            onChange={onTab}
+                        />
+                    )}
                 </ContentColumn>
                 {status === 'ready' ? (
                     <ContentColumn kind="list" style={styles.fill}>
@@ -155,6 +201,7 @@ function PlaylistEditorTabView({
                             keyExtractor={rowKey}
                             getItemContent={getItemContent}
                             onReorder={moveItem}
+                            dragEnabled={canReorder}
                             selectable
                             selectedKeys={selection.selectedKeys}
                             onToggleSelect={selection.toggle}

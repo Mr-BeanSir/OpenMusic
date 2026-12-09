@@ -5,7 +5,7 @@
 ## 项目背景
 
 - **插件化音乐播放器**：插件（JS 模块）提供音源 / 歌词 / 榜单等，原生负责播放。
-- 技术栈：React Native 0.88 **New Architecture** + React 19。bare 工程，原生目录手动维护，JS 打包与开发服务器走 Expo CLI（`expo export:embed` / `expo start`），**不做 Expo 托管 / CNG**，但可按需把成熟的 `expo-*` 模块当第三方库用（经 `expo-modules-core` 集成）。自研 Audio SDK（Media3/ExoPlayer）负责播放，Kotlin 代码在 `android/app/src/main/java/fun/upup/musicfree/audio/`，架构是 curr+next 两槽 pull 模型：JS 持权威队列，原生零业务，音源经 `resolveSource` 惰性拉取。
+- 技术栈：React Native 0.88 **New Architecture** + React 19。bare 工程，原生目录手动维护，JS 打包与开发服务器走 Expo CLI（`expo export:embed` / `expo start`），**不做 Expo 托管 / CNG**，但可按需把成熟的 `expo-*` 模块当第三方库用（经 `expo-modules-core` 集成）。自研 Audio SDK（Media3/ExoPlayer）负责播放，Kotlin 代码在 `android/app/src/main/java/cn/douboke/openmusic/audio/`，架构是 curr+next 两槽 pull 模型：JS 持权威队列，原生零业务，音源经 `resolveSource` 惰性拉取。
 - 本仓库是旧版 `MusicFreeLegacy` 的完全重写。旧版只作功能参照，不照抄实现。
 - `docs/` 是维护者的本地资料，不在仓库里（已 gitignore）。找不到就不要找，以本文件和代码为准。
 
@@ -55,7 +55,7 @@
 
 ## 原生与构建
 
-- 包名 / applicationId / namespace = `fun.upup.musicfree`。Kotlin `package` 里 `fun` 是关键字，必须加反引号：`` package `fun`.upup.musicfree ``。
+- Android 包名、applicationId、namespace 与 iOS Bundle ID = `cn.douboke.openmusic`。Android Kotlin 源文件位于 `android/app/src/main/java/cn/douboke/openmusic/`。
 - release 签名在 `android/keystore.properties`，含密码，**不读取不打印**。
 - 原生工程（settings.gradle / Podfile / MainApplication）手动维护 + expo-modules autolinking，不照抄旧版 Expo 托管配置。
 - JS 打包必须走 Expo CLI（Android `react { bundleCommand = "export:embed" }`、iOS `ios/bundle-with-expo.sh`）：expo 运行时依赖的 polyfill（如 `ReadableStream`）只在 Expo CLI 里注入，`react-native bundle` 打出的包会缺。不要改回，也不要在 metro.config 里手补。本地调试先 `npm start`，再另开终端 `npm run android` / `npm run ios`。新增 iOS `.h` / `.mm` 要加进 `project.pbxproj` 的 target。

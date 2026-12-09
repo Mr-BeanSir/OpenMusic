@@ -1,23 +1,29 @@
 import { DrawerActions, useNavigation } from '@react-navigation/native';
 import { FlashList } from '@shopify/flash-list';
-import { useCallback, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { AppBar } from '@/components/layout/AppBar';
 import { Screen } from '@/components/layout/Screen';
 import { showToast } from '@/components/overlay';
+import { Button } from '@/components/ui/Button';
 import { ContentUnavailable } from '@/components/ui/ContentUnavailable';
+import { Loading } from '@/components/ui/Loading';
+import { useConfig } from '@/core/config';
 import {
     LOCAL_PLAYLIST_TITLE_MAX_LENGTH,
     playlist,
     useLocalPlaylists,
     useStarredPlaylists,
 } from '@/core/playlist';
+import { usePluginsWithCollectionCapabilities } from '@/core/plugin';
 import { layout, space } from '@/design';
 import { isCompactHeight } from '@/hooks/useCompactHeight';
 import { useT } from '@/i18n';
 import { stash } from '@/infra/stash';
-import { mediaKey } from '@/utils/media';
+import { mediaKey, isLocalPlatform, LOCAL_MEDIA_PLATFORM } from '@/utils/media';
+import { visiblePlatforms } from '@/utils/visiblePlatforms';
 import { LocalPlaylistRow } from '@/widgets/LocalPlaylistRow';
 import { MediaRow } from '@/widgets/MediaRow';
 import { MusicBar } from '@/widgets/MusicBar';
@@ -27,13 +33,12 @@ import { HomeBottomInset } from './components/HomeBottomInset';
 import { HomeEntries } from './components/HomeEntries';
 import { PlaylistTabs, type PlaylistTab } from './components/PlaylistTabs';
 import { SearchEntry } from './components/SearchEntry';
+import { usePluginPlaylists } from './hooks/usePluginPlaylists';
+import { getPluginPlaylistTabs } from './lib/playlistTabs';
 
-import type { LocalPlaylist, StarredPlaylist } from '@/core/playlist';
+import type { LocalPlaylist } from '@/core/playlist';
+import type { PlaylistItemBase } from '@/types';
 
-/**
- * 歌单区的行数据：本地歌单与收藏歌单用不同的行渲染（后者是插件媒体、带来源 Tag 与更全的副标题），
- * 故按 tab 分派成判别联合，仍喂给同一个 FlashList
- */
 type PlaylistRowItem =
     | {
           kind: 'local';
@@ -42,64 +47,160 @@ type PlaylistRowItem =
           onPress: () => void;
       }
     | {
-          kind: 'starred';
+          kind: 'remote';
           key: string;
-          item: StarredPlaylist;
+          item: PlaylistItemBase;
           onPress: () => void;
       };
 
-/**
- * 首页：AppBar（菜单 + 只读搜索入口）+ 单个 FlashList（入口网格 + 歌单 Tab 作 header、歌单行虚拟化）+ 底部 MusicBar
- * 首页是资料库页而非内容流：header 只有入口与 Tab，不订阅任何会变的数据，高度稳定
- * 宽屏下 header 与行都限宽 listContentMaxWidth 居中（同 MediaList），手机上不多包一层；
- * 矮窗（手机横屏）也不包——网格铺满 780dp 后四张入口卡由 2 × 2 收成一行，直接省下一整行
- * 抽屉在 app/navigation/HomeDrawer 外包（仅 Home 有抽屉）
- */
+const EMPTY_HIDDEN_PLATFORMS: readonly string[] = [];
+
+/** 首页资料库：平台与内容两级歌单标签、入口卡片和本地音乐播放栏 */
 export default function HomeScreen() {
     const t = useT();
     const navigation = useNavigation();
+    const queryClient = useQueryClient();
     const [tab, setTab] = useState<PlaylistTab>('local');
+    const [activePlatform, setActivePlatform] = useState(LOCAL_MEDIA_PLATFORM);
     const local = useLocalPlaylists();
     const starred = useStarredPlaylists();
+    const plugins = usePluginsWithCollectionCapabilities();
+    const hiddenPlatforms =
+        useConfig('playlist.hiddenPlatforms') ?? EMPTY_HIDDEN_PLATFORMS;
     const { width, height } = useWindowDimensions();
-    // 只在真的过宽时才包一层：手机上恒等于原来的结构。
-    // 矮窗（手机横屏）例外——那里宽度是唯一的余量，限宽换来的留白反而让入口网格多占一行
     const constrain =
         width > layout.listContentMaxWidth && !isCompactHeight(height);
 
-    // 不 memo：行只携带 core 对象与导航回调，文案由行组件各自经 useT 订阅、切语言自行重渲；
-    // 本页自身也订阅 useT，故 tab / 歌单 / 语言变化时重渲，就地映射即按需重算
-    const rows: PlaylistRowItem[] =
-        tab === 'local'
-            ? local.map(p => ({
-                  kind: 'local' as const,
-                  key: p.id,
-                  item: p,
-                  onPress: () =>
-                      navigation.navigate('PlaylistDetail', { id: p.id }),
-              }))
-            : starred.map(p => ({
-                  kind: 'starred' as const,
-                  key: mediaKey(p),
-                  item: p,
-                  // 收藏（远程）歌单 → 插件详情页：DTO 存 stash、只传 ticket（同搜索结果入口）
-                  onPress: () => {
-                      const ticket = stash(p);
-                      navigation.navigate('PluginPlaylistDetail', { ticket });
-                  },
-              }));
+    const platforms = useMemo(
+        () =>
+            visiblePlatforms(
+                [
+                    { platform: LOCAL_MEDIA_PLATFORM },
+                    ...plugins.map(plugin => ({ platform: plugin.platform })),
+                ],
+                hiddenPlatforms,
+            ).map(({ platform }) => ({
+                key: platform,
+                label: isLocalPlatform(platform)
+                    ? t('home.playlists.localPlatform')
+                    : platform,
+            })),
+        [hiddenPlatforms, plugins, t],
+    );
+    const selectedPlatform = platforms.some(item => item.key === activePlatform)
+        ? activePlatform
+        : platforms[0]?.key ?? '';
+    useEffect(() => {
+        if (activePlatform !== selectedPlatform) {
+            setActivePlatform(selectedPlatform);
+        }
+    }, [activePlatform, selectedPlatform]);
+
+    const selectedPlugin = plugins.find(
+        plugin => plugin.platform === selectedPlatform,
+    );
+    const availableTabs: PlaylistTab[] = isLocalPlatform(selectedPlatform)
+        ? ['local', 'starred']
+        : getPluginPlaylistTabs(selectedPlugin);
+    const selectedTab = availableTabs.includes(tab)
+        ? tab
+        : availableTabs[0] ?? 'local';
+    useEffect(() => {
+        if (tab !== selectedTab) {
+            setTab(selectedTab);
+        }
+    }, [selectedTab, tab]);
+
+    const pluginPlaylists = usePluginPlaylists(
+        selectedPlugin,
+        selectedTab,
+        selectedPlatform !== '' && selectedPlugin !== undefined,
+    );
+    const {
+        queryKey: pluginPlaylistsQueryKey,
+        refresh: refreshPluginPlaylists,
+        loadMore: loadMorePluginPlaylists,
+    } = pluginPlaylists;
+    const remote = selectedPlugin !== undefined;
+    const canCreate = isLocalPlatform(selectedPlatform)
+        ? selectedTab === 'local'
+        : selectedTab === 'local' &&
+          selectedPlugin?.supportedMethods.has('createUserPlaylist') === true;
+    const canManage = isLocalPlatform(selectedPlatform)
+        ? true
+        : selectedTab === 'local' &&
+          selectedPlugin?.supportedMethods.has('deleteUserPlaylist') === true;
+
+    const rows: PlaylistRowItem[] = [];
+    if (isLocalPlatform(selectedPlatform)) {
+        if (selectedTab === 'local') {
+            rows.push(
+                ...local.map(item => ({
+                    kind: 'local' as const,
+                    key: item.id,
+                    item,
+                    onPress: () =>
+                        navigation.navigate('PlaylistDetail', { id: item.id }),
+                })),
+            );
+        } else {
+            rows.push(
+                ...starred.map(item => ({
+                    kind: 'remote' as const,
+                    key: mediaKey(item),
+                    item,
+                    onPress: () => {
+                        const ticket = stash(item);
+                        navigation.navigate('PluginPlaylistDetail', { ticket });
+                    },
+                })),
+            );
+        }
+    } else {
+        if (
+            selectedTab === 'local' &&
+            selectedPlugin?.collectionCapabilities?.favoriteMusic &&
+            selectedPlugin.supportedMethods.has('getFavoriteMusic')
+        ) {
+            const favoriteSongsPlaylist: PlaylistItemBase = {
+                platform: selectedPlugin.platform,
+                id: 'favorite-music',
+                title: t('media.favoritePlaylist'),
+            };
+            rows.push({
+                kind: 'remote',
+                key: mediaKey(favoriteSongsPlaylist),
+                item: favoriteSongsPlaylist,
+                onPress: () =>
+                    navigation.navigate('PluginFavoriteMusic', {
+                        platform: selectedPlugin.platform,
+                    }),
+            });
+        }
+        rows.push(
+            ...pluginPlaylists.items.map(item => ({
+                kind: 'remote' as const,
+                key: mediaKey(item),
+                item,
+                onPress: () => {
+                    const ticket = stash(item);
+                    navigation.navigate('PluginPlaylistDetail', { ticket });
+                },
+            })),
+        );
+    }
 
     const renderItem = useCallback(
         ({ item }: { item: PlaylistRowItem }) => {
             const row =
-                item.kind === 'starred' ? (
+                item.kind === 'local' ? (
+                    <LocalPlaylistRow item={item.item} onPress={item.onPress} />
+                ) : (
                     <MediaRow
                         type="playlist"
                         item={item.item}
                         onPress={item.onPress}
                     />
-                ) : (
-                    <LocalPlaylistRow item={item.item} onPress={item.onPress} />
                 );
             return constrain ? (
                 <View style={styles.constrained}>{row}</View>
@@ -110,32 +211,106 @@ export default function HomeScreen() {
         [constrain],
     );
 
-    // 新建本地歌单：输入名 → createLocalPlaylist；成功切本地 tab 让新歌单（反应式出现）可见，失败留面板重试
-    // setTab 放创建成功分支内：即便提交中面板被取消/返回关掉，已成功的写入仍切过去；提交前取消则不切
     const createPlaylist = useCallback(() => {
         showTextPromptPanel<string>({
             title: t('home.playlists.createPlaylist'),
             placeholder: t('home.playlists.playlistName'),
             maxLength: LOCAL_PLAYLIST_TITLE_MAX_LENGTH,
-            onSubmit: async name => {
+            onSubmit: async rawName => {
+                const name = rawName.trim();
+                if (!name) {
+                    return { ok: false };
+                }
                 try {
-                    const id = await playlist.createLocalPlaylist({
-                        title: name.trim(),
+                    if (isLocalPlatform(selectedPlatform)) {
+                        const id = await playlist.createLocalPlaylist({
+                            title: name,
+                        });
+                        setTab('local');
+                        return { ok: true, result: id };
+                    }
+                    if (!selectedPlugin) {
+                        return { ok: false };
+                    }
+                    const created =
+                        await selectedPlugin.methods.createUserPlaylist({
+                            title: name,
+                        });
+                    if (!created) {
+                        throw new Error('插件未创建歌单');
+                    }
+                    await queryClient.invalidateQueries({
+                        queryKey: pluginPlaylistsQueryKey,
                     });
-                    setTab('local');
-                    return { ok: true, result: id };
+                    return { ok: true, result: created.id };
                 } catch {
                     showToast(t('feedback.operationFailed'), { type: 'error' });
                     return { ok: false };
                 }
             },
         });
-    }, [t]);
+    }, [
+        pluginPlaylistsQueryKey,
+        queryClient,
+        selectedPlatform,
+        selectedPlugin,
+        t,
+    ]);
 
-    // EntryCards 自己限宽居中（网格要按限宽后的实测宽算列数），Tab 行在这里包
+    const refreshPlaylists = useCallback(() => {
+        refreshPluginPlaylists().catch(() => {});
+    }, [refreshPluginPlaylists]);
+    const loadMorePlaylists = useCallback(() => {
+        loadMorePluginPlaylists();
+    }, [loadMorePluginPlaylists]);
+
     const tabs = (
-        <PlaylistTabs tab={tab} onTab={setTab} onCreate={createPlaylist} />
+        <PlaylistTabs
+            tab={selectedTab}
+            onTab={setTab}
+            onCreate={createPlaylist}
+            platform={selectedPlatform}
+            platforms={platforms}
+            onPlatform={setActivePlatform}
+            canCreate={canCreate}
+            canManage={canManage}
+            canRefresh={pluginPlaylists.canLoad}
+            refreshing={pluginPlaylists.isRefetching}
+            onRefresh={refreshPlaylists}
+            availableTabs={availableTabs}
+        />
     );
+
+    const empty =
+        platforms.length === 0 ? (
+            <ContentUnavailable
+                icon="list-music"
+                title={t('home.playlists.noPlatforms')}
+                action={{
+                    label: t('home.playlists.manageVisibility'),
+                    onPress: () => navigation.navigate('VisibilitySettings'),
+                }}
+                style={styles.empty}
+            />
+        ) : remote && pluginPlaylists.isLoading ? (
+            <Loading variant="fullscreen" />
+        ) : remote && pluginPlaylists.isError ? (
+            <ContentUnavailable
+                icon="triangle-alert"
+                title={t('feedback.loadFailed')}
+                action={{
+                    label: t('common.retry'),
+                    onPress: refreshPlaylists,
+                }}
+                style={styles.empty}
+            />
+        ) : (
+            <ContentUnavailable
+                icon="list-music"
+                title={t('home.playlists.empty')}
+                style={styles.empty}
+            />
+        );
 
     return (
         <Screen edges={[]}>
@@ -156,29 +331,52 @@ export default function HomeScreen() {
                 <FlashList
                     data={rows}
                     keyExtractor={row => row.key}
-                    // 两类行结构不同，分池回收避免切 tab 时复用到不匹配的行
                     getItemType={row => row.kind}
                     renderItem={renderItem}
+                    onEndReached={
+                        remote &&
+                        pluginPlaylists.hasNextPage &&
+                        !pluginPlaylists.isFetchNextPageError
+                            ? loadMorePlaylists
+                            : undefined
+                    }
+                    onEndReachedThreshold={0.5}
                     showsVerticalScrollIndicator={false}
                     contentContainerStyle={styles.content}
                     ListHeaderComponent={
                         <View style={styles.header}>
                             <HomeEntries />
-                            {constrain ? (
-                                <View style={styles.constrained}>{tabs}</View>
-                            ) : (
-                                tabs
-                            )}
+                            {platforms.length > 0 ? (
+                                constrain ? (
+                                    <View style={styles.constrained}>
+                                        {tabs}
+                                    </View>
+                                ) : (
+                                    tabs
+                                )
+                            ) : null}
                         </View>
                     }
-                    ListEmptyComponent={
-                        <ContentUnavailable
-                            icon="list-music"
-                            title={t('home.playlists.empty')}
-                            style={styles.empty}
-                        />
+                    ListEmptyComponent={empty}
+                    ListFooterComponent={
+                        <View>
+                            {remote && pluginPlaylists.isFetchingNextPage ? (
+                                <Loading style={styles.pageLoading} />
+                            ) : remote &&
+                              pluginPlaylists.isFetchNextPageError ? (
+                                <Button
+                                    variant="ghost"
+                                    tone="neutral"
+                                    size="sm"
+                                    onPress={loadMorePlaylists}
+                                    style={styles.retryPage}
+                                >
+                                    {t('common.retry')}
+                                </Button>
+                            ) : null}
+                            <HomeBottomInset />
+                        </View>
                     }
-                    ListFooterComponent={<HomeBottomInset />}
                 />
             </View>
             <MusicBar />
@@ -187,9 +385,7 @@ export default function HomeScreen() {
 }
 
 const styles = StyleSheet.create({
-    list: {
-        flex: 1,
-    },
+    list: { flex: 1 },
     content: {
         paddingTop: space.md,
         paddingBottom: space.xl,
@@ -198,7 +394,6 @@ const styles = StyleSheet.create({
         gap: space.xl,
         paddingBottom: space.sm,
     },
-    /** 宽屏下把行 / Tab 收窄居中；手机上这一层压根不会挂 */
     constrained: {
         width: '100%',
         maxWidth: layout.listContentMaxWidth,
@@ -206,5 +401,13 @@ const styles = StyleSheet.create({
     },
     empty: {
         paddingVertical: space['3xl'],
+    },
+    pageLoading: {
+        justifyContent: 'center',
+        paddingVertical: space.md,
+    },
+    retryPage: {
+        alignSelf: 'center',
+        marginVertical: space.sm,
     },
 });

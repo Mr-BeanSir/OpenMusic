@@ -1,7 +1,7 @@
 import type { AlbumItemBase } from './album';
 import type { ArtistItem, ArtistMediaType } from './artist';
 import type { RawLyric } from './lyric';
-import type { MediaType } from './media';
+import type { MediaRef, MediaType } from './media';
 import type { LyricItem, MediaSource, MusicItem, QualityKey } from './music';
 import type { PlaylistGroup, PlaylistItem, PlaylistItemBase } from './playlist';
 
@@ -66,6 +66,28 @@ export interface SearchResult<T extends MediaType> {
     isEnd?: boolean;
     data: MediaItemByType[T][];
 }
+/** 插件声明的搜索源及其可搜索媒体类型 */
+export interface PluginSearchSource {
+    id: string;
+    name: string;
+    supportedTypes: MediaType[];
+}
+/** 插件可管理的个人歌单内容 */
+export interface PluginCollectionCapabilities {
+    mine?: boolean;
+    favorites?: boolean;
+    favoriteMusic?: boolean;
+}
+export interface CreateUserPlaylistInput {
+    title: string;
+    description?: string;
+    isPublic?: boolean;
+}
+export interface UpdateUserPlaylistInput {
+    title?: string;
+    description?: string | null;
+    isPublic?: boolean;
+}
 export interface AlbumInfoResult {
     isEnd?: boolean;
     albumItem?: Partial<AlbumItemBase>;
@@ -112,6 +134,8 @@ export interface PluginDefinition {
     cacheControl?: 'cache' | 'no-cache' | 'no-store';
     defaultSearchType?: MediaType;
     supportedSearchType?: MediaType[];
+    collectionCapabilities?: PluginCollectionCapabilities;
+    searchSources?: PluginSearchSource[];
     author?: string;
     description?: string;
     userVariables?: UserVariable[];
@@ -121,7 +145,39 @@ export interface PluginDefinition {
         query: string,
         page: number,
         type: T,
+        sourceId?: string,
     ): Promise<SearchResult<T>>;
+    getSearchSources?(): Promise<PluginSearchSource[]>;
+    getUserPlaylists?(
+        page: number,
+    ): Promise<PaginationResponse<PlaylistItemBase>>;
+    getFavoritePlaylists?(
+        page: number,
+    ): Promise<PaginationResponse<PlaylistItemBase>>;
+    getFavoriteMusic?(page: number): Promise<PaginationResponse<MusicItem>>;
+    createUserPlaylist?(
+        input: CreateUserPlaylistInput,
+    ): Promise<PlaylistItemBase | null>;
+    updateUserPlaylist?(
+        playlist: PlaylistItemBase,
+        patch: UpdateUserPlaylistInput,
+    ): Promise<void>;
+    deleteUserPlaylist?(playlist: PlaylistItemBase): Promise<void>;
+    addMusicToUserPlaylist?(
+        playlist: PlaylistItemBase,
+        items: readonly MusicItem[],
+    ): Promise<void>;
+    removeMusicFromUserPlaylist?(
+        playlist: PlaylistItemBase,
+        refs: readonly MediaRef[],
+    ): Promise<void>;
+    isMusicFavorite?(musicItem: MusicItem): Promise<boolean>;
+    setMusicFavorite?(musicItem: MusicItem, favorite: boolean): Promise<void>;
+    setPlaylistFavorite?(
+        playlist: PlaylistItemBase,
+        favorite: boolean,
+    ): Promise<void>;
+    isPlaylistFavorite?(playlist: PlaylistItemBase): Promise<boolean>;
     getMediaSource?(
         musicItem: MusicItem,
         quality: QualityKey,

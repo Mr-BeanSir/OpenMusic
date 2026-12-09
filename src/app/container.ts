@@ -83,8 +83,8 @@ export function assembleContainer(): void {
     const floatingLyric = new FloatingLyric({ config, lyric, player });
     provideFloatingLyric(floatingLyric);
 
-    // —— 桌面小部件：依赖 lyric（歌词卡两行）+ player（当前曲身份）+ playlist（收藏态）；背景风格由原生持有 ——
-    provideAppWidget(new AppWidget({ lyric, player, playlist }));
+    // —— 桌面小部件：依赖 lyric、player、playlist 和平台收藏能力 ——
+    provideAppWidget(new AppWidget({ lyric, player, playlist, pluginManager }));
 
     // —— 车机与蓝牙歌词：依赖 config（开关）+ lyric（当前句）+ player（当前歌身份）——
     provideSessionLyric(new SessionLyric({ config, lyric, player }));

@@ -7,7 +7,8 @@ import { mediaKey } from '@/utils/media';
 import { showConfirmDialog } from '@/widgets/overlays/ConfirmDialog';
 
 import type { IconName } from '@/components/ui/icons.generated';
-import type { MusicItem } from '@/types';
+import type { Plugin } from '@/core/plugin';
+import type { MusicItem, PlaylistItemBase } from '@/types';
 
 /**
  * 路由参数 = 可序列化的来源描述符
@@ -17,7 +18,8 @@ export type MusicSelectionParams =
     | { kind: 'localPlaylist'; playlistId: string }
     | { kind: 'history' }
     | { kind: 'localLibrary' }
-    | { kind: 'generic'; ticket: string };
+    | { kind: 'generic'; ticket: string }
+    | { kind: 'pluginPlaylist'; ticket: string; platform: string };
 
 /**
  * 来源注入：快照读 + 即时写
@@ -88,10 +90,15 @@ function localPlaylistSource(playlistId: string): MusicSelectionSource {
  * 只在 generic 来源用；页面卸载时由 releaseSnapshot 清掉，不长期占内存
  */
 const claimedSnapshots = new Map<string, readonly MusicItem[]>();
+const claimedPluginPlaylists = new Map<
+    string,
+    { playlist: PlaylistItemBase; musicList: readonly MusicItem[] }
+>();
 
 /** 页面卸载时释放该 ticket 的快照 */
 export function releaseSnapshot(ticket: string): void {
     claimedSnapshots.delete(ticket);
+    claimedPluginPlaylists.delete(ticket);
 }
 
 /** 播放历史：newest-first 快照 + 批量移出历史（不可手动排序） */
@@ -167,12 +174,63 @@ function genericSource(ticket: string): MusicSelectionSource {
     };
 }
 
+/** 插件自有歌单：只允许移除已加载曲目，重排不跨插件平台提供 */
+function pluginPlaylistSource(
+    ticket: string,
+    plugin: Plugin | undefined,
+    onChanged: () => Promise<unknown>,
+): MusicSelectionSource {
+    const snapshot = async () => {
+        const cached = claimedPluginPlaylists.get(ticket);
+        if (cached) {
+            return cached;
+        }
+        const claimed = claim<{
+            playlist: PlaylistItemBase;
+            musicList: readonly MusicItem[];
+        }>(ticket);
+        if (!claimed) {
+            throw new Error(`插件歌单快照已失效：${ticket}`);
+        }
+        claimedPluginPlaylists.set(ticket, claimed);
+        return claimed;
+    };
+    return {
+        loadInitial: async () => (await snapshot()).musicList,
+        remove: async items => {
+            const { playlist: playlistItem } = await snapshot();
+            if (!plugin?.supportedMethods.has('removeMusicFromUserPlaylist')) {
+                throw new Error('插件不支持移除歌单曲目');
+            }
+            const ok = await showConfirmDialog({
+                title: t('musicSelection.removeFromPlaylist.title'),
+                message: t('musicSelection.removeFromPlaylist.message', {
+                    count: items.length,
+                }),
+                confirmText: t('musicSelection.actions.remove'),
+                danger: true,
+            });
+            if (!ok) {
+                return false;
+            }
+            await plugin.methods.removeMusicFromUserPlaylist(
+                playlistItem,
+                items.map(item => ({ platform: item.platform, id: item.id })),
+            );
+            await onChanged();
+            return true;
+        },
+    };
+}
+
 /**
  * 按来源描述符现造 source（非 hook）：各来源的加载/排序/删除差异全封装在对应 provider
  * 页面零 kind 分支，新增来源只在此登记一个 provider
  */
 export function getSelectionSource(
     params: MusicSelectionParams,
+    plugin?: Plugin,
+    onPluginPlaylistChanged: () => Promise<unknown> = () => Promise.resolve(),
 ): MusicSelectionSource {
     switch (params.kind) {
         case 'localPlaylist':
@@ -183,5 +241,11 @@ export function getSelectionSource(
             return localLibrarySource();
         case 'generic':
             return genericSource(params.ticket);
+        case 'pluginPlaylist':
+            return pluginPlaylistSource(
+                params.ticket,
+                plugin,
+                onPluginPlaylistChanged,
+            );
     }
 }

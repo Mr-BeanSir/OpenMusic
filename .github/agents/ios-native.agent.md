@@ -34,7 +34,7 @@ model: GPT-5.6 Sol (copilot)
 
 把 Kotlin 实现当作**规格文本**来读，而不是当作可以意译的参考。顺序固定：
 
-1. **锁定权威源**：Android 侧实现（`android/app/src/main/java/fun/upup/musicfree/<domain>/`）、JS 契约（`src/native/specs/Native<X>.ts`）、设计文档（维护者本地 `docs/` 下，不在仓库，没有就跳过）。三者冲突时，**JS 契约 > 设计文档 > Android 实现**——Android 实现若与契约不符，是它的 bug，报告给用户而不是照抄。
+1. **锁定权威源**：Android 侧实现（`android/app/src/main/java/cn/douboke/openmusic/<domain>/`）、JS 契约（`src/native/specs/Native<X>.ts`）、设计文档（维护者本地 `docs/` 下，不在仓库，没有就跳过）。三者冲突时，**JS 契约 > 设计文档 > Android 实现**——Android 实现若与契约不符，是它的 bug，报告给用户而不是照抄。
 2. **抽取可观测行为清单**（这是"无歧义"的核心）。逐项列出，不要凭直觉略过：
    - **状态机**：有哪些状态、合法迁移、进入/退出的副作用
    - **事件序列与时序**：事件名、payload 字段、**触发顺序**与相对时机（谁必须早于谁）、去重/节流频率

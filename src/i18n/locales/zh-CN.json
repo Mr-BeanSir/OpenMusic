@@ -23,6 +23,7 @@
         "more": "更多",
         "reset": "重置",
         "retry": "重试",
+        "refresh": "刷新",
         "back": "返回",
         "managePlugins": "管理插件",
         "countUnit": {
@@ -282,7 +283,7 @@
         "fontSize": "字号",
         "lockedHint": "已锁定，可在悬浮歌词设置中解锁",
         "a11y": {
-            "openApp": "打开 MusicFree",
+            "openApp": "打开 OpenMusic",
             "close": "关闭悬浮歌词",
             "lock": "锁定歌词卡",
             "settings": "悬浮歌词设置",
@@ -298,7 +299,7 @@
         "title": "需要悬浮窗权限",
         "message": "悬浮歌词需显示在其他应用上层，请在系统设置中授予悬浮窗权限。",
         "confirm": "去设置",
-        "backgroundHint": "需要悬浮窗权限，请打开 MusicFree 后重试",
+        "backgroundHint": "需要悬浮窗权限，请打开 OpenMusic 后重试",
         "openSettingsFailed": "无法打开系统设置，请手动前往「显示在其他应用上层」授予权限"
     },
     "equalizerPanel": {
@@ -592,6 +593,8 @@
         "prompt": "搜索歌曲、专辑、歌手或歌单",
         "history": "搜索历史",
         "sources": "来源",
+        "plugin": "插件",
+        "searchSource": "搜索源",
         "noResults": "没有找到相关结果",
         "noSource": "没有可用的搜索来源",
         "noSourceHint": "启用支持当前类型的插件后再试",
@@ -601,6 +604,8 @@
         },
         "a11y": {
             "searchField": "搜索输入框",
+            "selectPlugin": "选择搜索插件",
+            "selectSearchSource": "选择搜索源",
             "searchHistory": "搜索历史 {query}",
             "removeSearchHistory": "删除搜索记录「{query}」"
         }
@@ -643,12 +648,16 @@
         "playlists": {
             "local": "我的",
             "starred": "收藏",
+            "localPlatform": "本地",
+            "noPlatforms": "没有显示中的平台",
+            "manageVisibility": "管理显示内容",
             "empty": "暂无歌单",
             "createPlaylist": "新建歌单",
             "playlistName": "歌单名称",
             "batchManage": "批量管理"
         },
         "drawer": {
+            "visibility": "显示/隐藏",
             "theme": "主题",
             "language": "语言",
             "settings": "设置",
@@ -659,12 +668,29 @@
             "closeDrawer": "关闭菜单",
             "openDrawer": "打开菜单",
             "createPlaylist": "新建歌单",
+            "refreshPlaylists": "刷新歌单",
             "openHistory": "打开播放历史",
             "openLocalMusic": "打开本地音乐",
             "openDownloadManager": "打开下载管理",
             "openTopList": "打开榜单",
             "openRecommendPlaylists": "打开推荐歌单"
         }
+    },
+    "visibilitySettings": {
+        "title": "显示/隐藏",
+        "platforms": "歌单平台",
+        "showPlatform": "显示 {platform}",
+        "hidePlatform": "隐藏 {platform}"
+    },
+    "pluginUserPlaylistEditor": {
+        "title": "编辑歌单",
+        "deleteTitle": "删除歌单",
+        "deleteMessage": "确定删除“{name}”吗？",
+        "readOnly": "此歌单不支持编辑",
+        "name": "歌单名称",
+        "description": "简介",
+        "visibility": "歌单可见性",
+        "public": "公开"
     },
     "importMedia": {
         "music": "导入单曲",
@@ -1286,7 +1312,7 @@
             "notFound": "未找到远端文件或目录，请检查服务器地址及备份路径",
             "rateLimited": "服务器请求过于频繁，请稍后重试",
             "storageFull": "服务器存储空间或配额不足",
-            "tooLarge": "备份超过 MusicFree 的 64 MiB 备份上限，请在「备份内容」里少选几项再试",
+            "tooLarge": "备份超过 OpenMusic 的 64 MiB 备份上限，请在「备份内容」里少选几项再试",
             "unsupported": "服务器不支持本次请求，请查看错误日志中的请求方法和状态码"
         },
         "opInProgress": "已有操作正在进行，稍等一下",
@@ -1311,7 +1337,7 @@
             },
             "overReadLimit": {
                 "title": "备份已完成",
-                "message": "备份文件已保存。文件超过 64 MiB，当前版本的 MusicFree 即使在本设备上也无法恢复这份备份。请在「备份内容」里少选几项，再点「保存到下载」重新导出。"
+                "message": "备份文件已保存。文件超过 64 MiB，当前版本的 OpenMusic 即使在本设备上也无法恢复这份备份。请在「备份内容」里少选几项，再点「保存到下载」重新导出。"
             }
         },
         "webdav": {
@@ -1334,7 +1360,7 @@
             "urlConfirm": "读取备份",
             "notBackup": {
                 "title": "备份格式不正确",
-                "message": "请使用由 MusicFree 导出的有效备份"
+                "message": "请使用由 OpenMusic 导出的有效备份"
             },
             "corrupt": {
                 "title": "备份内容异常",

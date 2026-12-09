@@ -1,5 +1,5 @@
 /**
- * 插件安装的外部入口：一键安装链接 `musicfree://install/...`、用「打开方式」打开的 .js 插件文件
+ * 插件安装的外部入口：一键安装链接 `openmusic://install/...`，并兼容旧版 `musicfree://install/...`
  * deepLinkHandler 只负责收事件、排队；这里认链接 / 认文件、排到安装链上、弹确认并交给插件页的后台安装编排
  */
 import { showToast } from '@/components/overlay';
@@ -13,8 +13,9 @@ import { showConfirmDialog } from '@/widgets/overlays/ConfirmDialog';
 import { summarizeInstall } from '@/widgets/overlays/installSummary';
 import { isPluginOpBusy, startPluginOp } from '@/widgets/overlays/pluginOp';
 
-/** 一键安装插件：`musicfree://install/<url>[,<url>...]`，每个 url 各自做过 URI 编码（与 0.x 一致） */
-const INSTALL_URL_PREFIX = 'musicfree://install/';
+/** 新版一键安装链接；旧版 scheme 仍可用于已分享的链接 */
+const INSTALL_URL_PREFIX = 'openmusic://install/';
+const LEGACY_INSTALL_URL_PREFIX = 'musicfree://install/';
 /** 用「打开方式」打开的插件文件：按文件名后缀认（content:// 取 provider 给的显示名），其余文件仍当音频 */
 const PLUGIN_FILE_PATH = /\.js$/i;
 /** 插件安装自成一条链：确认弹窗等用户点的时候，不能堵住后来的打开音频 */
@@ -32,7 +33,13 @@ const AUDIO_FILE_PATH =
 
 /** 是不是一键安装链接 */
 export function isPluginInstallLink(url: string): boolean {
-    return url.startsWith(INSTALL_URL_PREFIX);
+    return getInstallUrlPrefix(url) !== undefined;
+}
+
+function getInstallUrlPrefix(url: string): string | undefined {
+    return [INSTALL_URL_PREFIX, LEGACY_INSTALL_URL_PREFIX].find(prefix =>
+        url.startsWith(prefix),
+    );
 }
 
 /** 一键安装链接排到安装链上（audioQueue：此刻已排队的打开音频，见 scheduleInstall） */
@@ -117,8 +124,11 @@ export async function pluginFileNameOf(url: string): Promise<string | null> {
  * 再解一层会把查询参数里的 `%26` 之类变成分隔符，改掉签名
  */
 function parseInstallLink(url: string): string[] {
+    const prefix = getInstallUrlPrefix(url);
+    if (!prefix) return [];
+
     const urls: string[] = [];
-    for (const part of url.slice(INSTALL_URL_PREFIX.length).split(',')) {
+    for (const part of url.slice(prefix.length).split(',')) {
         let decoded: string;
         try {
             decoded = /^https?:\/\//i.test(part)

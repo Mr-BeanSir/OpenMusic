@@ -8,6 +8,7 @@ import { config } from '@/core/config';
 import { floatingLyric } from '@/core/floatingLyric';
 import { player } from '@/core/player';
 import { playlist } from '@/core/playlist';
+import { pluginManager } from '@/core/plugin';
 import { localeAtom, t } from '@/i18n';
 import { CustomNotificationButtonId } from '@/native/audioEngine';
 import { atomStore } from '@/utils/atomStore';
@@ -40,7 +41,7 @@ const LYRIC_CARD_TITLE_KEYS = {
 } as const satisfies Record<LyricCardButtonState, PlainKey>;
 
 /** 组装当前状态下的整张按钮表；无当前曲时不放收藏（没有可收藏的对象） */
-function buildButtons(): CustomNotificationButtons {
+async function buildButtons(): Promise<CustomNotificationButtons> {
     const current = player.getCurrentMusic();
     const lyricState = readLyricCardState();
     const buttons: CustomNotificationButtons = {
@@ -50,7 +51,14 @@ function buildButtons(): CustomNotificationButtons {
         },
     };
     if (current) {
-        const favorited = playlist.isFavorite(current);
+        const plugin = pluginManager.getByPlatform(current.platform);
+        const remoteFavorite =
+            plugin?.collectionCapabilities?.favoriteMusic === true &&
+            plugin.supportedMethods.has('isMusicFavorite') &&
+            plugin.supportedMethods.has('setMusicFavorite');
+        const favorited = remoteFavorite
+            ? await plugin.methods.isMusicFavorite(current).catch(() => false)
+            : playlist.isFavorite(current);
         buttons.favorite = {
             state: favorited ? 'on' : 'off',
             title: favorited
@@ -61,8 +69,17 @@ function buildButtons(): CustomNotificationButtons {
     return buttons;
 }
 
+let publishGeneration = 0;
+
 function publishButtons(): void {
-    player.setCustomNotificationButtons(buildButtons());
+    const generation = ++publishGeneration;
+    buildButtons()
+        .then(buttons => {
+            if (generation === publishGeneration) {
+                player.setCustomNotificationButtons(buttons);
+            }
+        })
+        .catch(() => {});
 }
 
 /** 按钮点击：原生只回传标识，具体动作按当前状态推导 */
@@ -72,8 +89,26 @@ function handleButton(button: CustomNotificationButtonId): void {
         if (!current) {
             return;
         }
+        const plugin = pluginManager.getByPlatform(current.platform);
+        if (
+            plugin?.collectionCapabilities?.favoriteMusic === true &&
+            plugin.supportedMethods.has('isMusicFavorite') &&
+            plugin.supportedMethods.has('setMusicFavorite')
+        ) {
+            plugin.methods
+                .isMusicFavorite(current)
+                .then(favorited =>
+                    plugin.methods.setMusicFavorite(current, !favorited),
+                )
+                .then(publishButtons)
+                .catch(() => {});
+            return;
+        }
         // 失败（存储降级等）不重试也不提示：通知栏没有承载错误的位置，按钮表会在下次变化时回到真实状态
-        playlist.toggleFavorite(current).catch(() => {});
+        playlist
+            .toggleFavorite(current)
+            .then(publishButtons)
+            .catch(() => {});
         return;
     }
     switch (readLyricCardState()) {

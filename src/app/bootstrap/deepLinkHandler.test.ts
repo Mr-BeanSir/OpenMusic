@@ -177,7 +177,7 @@ it('小部件的正在播放页入口：有当前曲时清场并跳页，不走�
     } as MusicItem);
     jest.mocked(appWidget.consumeNowPlayingRequest).mockResolvedValueOnce(true);
 
-    emitUrl('musicfree://app/now-playing');
+    emitUrl('openmusic://app/now-playing');
     await flush();
 
     expect(player.play).not.toHaveBeenCalled();

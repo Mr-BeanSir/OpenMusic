@@ -105,9 +105,9 @@ android {
         }
     }
 
-    namespace "fun.upup.musicfree"
+    namespace "cn.douboke.openmusic"
     defaultConfig {
-        applicationId "fun.upup.musicfree"
+        applicationId "cn.douboke.openmusic"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode appVersionCode

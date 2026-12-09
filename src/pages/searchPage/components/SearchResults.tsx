@@ -30,10 +30,12 @@ import type {
  */
 export const SearchResults = memo(function SearchResultsView({
     source,
+    sourceId,
     type,
     query,
 }: {
     source: Plugin;
+    sourceId?: string;
     type: SearchType;
     query: string;
 }) {
@@ -49,7 +51,7 @@ export const SearchResults = memo(function SearchResultsView({
         isFetchingNextPage,
         isFetchNextPageError,
         fetchNextPage,
-    } = useSearchResults(source, type, query);
+    } = useSearchResults(source, type, query, sourceId);
 
     // items 存 ref：handlePlay 仅依赖 clickBehavior 保持稳定，翻页追加时已有行不重渲染
     const itemsRef = useRef(items);

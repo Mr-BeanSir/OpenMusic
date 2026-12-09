@@ -6,6 +6,7 @@ import type {
     ArtistMediaType,
     Comment,
     MediaBase,
+    MediaRef,
     MediaSource,
     MediaType,
     MusicItem,
@@ -13,7 +14,9 @@ import type {
     PlaylistGroup,
     PlaylistInfoResult,
     PlaylistItemBase,
+    PluginCollectionCapabilities,
     PluginDefinition,
+    PluginSearchSource,
     QualityKey,
     RawLyric,
     RecommendPlaylistTagsResult,
@@ -21,6 +24,8 @@ import type {
     SearchResult,
     TopListInfoResult,
     UserVariable,
+    CreateUserPlaylistInput,
+    UpdateUserPlaylistInput,
 } from '@/types';
 
 /**
@@ -57,6 +62,10 @@ export interface PluginMetaRecord {
     defaultSearchType?: string;
     /** 插件支持的搜索类型（原样存，可含 'sheet'；归一化留调用边界） */
     supportedSearchTypes?: string[];
+    /** 最近一次编译时的歌单能力；旧记录缺失视为未声明 */
+    collectionCapabilities?: PluginCollectionCapabilities;
+    /** 最近一次编译时的搜索源声明；旧记录缺失视为未声明 */
+    searchSources?: PluginSearchSource[];
     /** 变量 schema（UI 变量编辑器免编译即可显示） */
     userVariables?: UserVariable[];
 }
@@ -81,11 +90,43 @@ export type PluginErrorReason =
  * 只做 platform 盖章 / 默认值 / sheet 出站 / 结果整形；缓存 / mediaMeta / 重试 / 本地歌词包在归口外（core/player·lyric·mediaMeta）
  */
 export interface PluginMethods {
+    getSearchSources(): Promise<PluginSearchSource[]>;
     search<T extends MediaType>(
         query: string,
         page: number,
         type: T,
+        sourceId?: string,
     ): Promise<SearchResult<T>>;
+    getUserPlaylists(
+        page: number,
+    ): Promise<PaginationResponse<PlaylistItemBase>>;
+    getFavoritePlaylists(
+        page: number,
+    ): Promise<PaginationResponse<PlaylistItemBase>>;
+    getFavoriteMusic(page: number): Promise<PaginationResponse<MusicItem>>;
+    createUserPlaylist(
+        input: CreateUserPlaylistInput,
+    ): Promise<PlaylistItemBase | null>;
+    updateUserPlaylist(
+        item: PlaylistItemBase,
+        patch: UpdateUserPlaylistInput,
+    ): Promise<void>;
+    deleteUserPlaylist(item: PlaylistItemBase): Promise<void>;
+    addMusicToUserPlaylist(
+        item: PlaylistItemBase,
+        items: readonly MusicItem[],
+    ): Promise<void>;
+    removeMusicFromUserPlaylist(
+        item: PlaylistItemBase,
+        refs: readonly MediaRef[],
+    ): Promise<void>;
+    isMusicFavorite(item: MusicItem): Promise<boolean>;
+    setMusicFavorite(item: MusicItem, favorite: boolean): Promise<void>;
+    setPlaylistFavorite(
+        item: PlaylistItemBase,
+        favorite: boolean,
+    ): Promise<void>;
+    isPlaylistFavorite(item: PlaylistItemBase): Promise<boolean>;
     getMediaSource(
         item: MusicItem,
         quality: QualityKey,
@@ -147,6 +188,10 @@ export interface Plugin {
      * 元数据派生、pending 即可读；是否真的可搜索另看 supportedMethods 含 'search'
      */
     readonly supportedSearchTypes?: readonly MediaType[];
+    /** 声明的个人歌单能力，pending 即可读 */
+    readonly collectionCapabilities?: Readonly<PluginCollectionCapabilities>;
+    /** 声明的搜索源，pending 即可读 */
+    readonly searchSources?: readonly Readonly<PluginSearchSource>[];
     readonly state: PluginState;
     readonly errorReason?: PluginErrorReason;
     /** 懒编译后才有 */

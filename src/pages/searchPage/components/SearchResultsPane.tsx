@@ -1,118 +1,117 @@
 import { useNavigation } from '@react-navigation/native';
-import {
-    useCallback,
-    useEffect,
-    useMemo,
-    useState,
-    type ReactNode,
-} from 'react';
-import { StyleSheet, useWindowDimensions, View } from 'react-native';
-import { TabView } from 'react-native-tab-view';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
 
-import { ChipRow } from '@/components/ui/ChipRow';
 import { ContentUnavailable } from '@/components/ui/ContentUnavailable';
+import { Icon } from '@/components/ui/Icon';
+import { Loading } from '@/components/ui/Loading';
 import { Tabs } from '@/components/ui/Tabs';
+import { Text } from '@/components/ui/Text';
 import { useSearchablePlugins } from '@/core/plugin';
-import { useLayoutClass } from '@/hooks/useLayoutClass';
+import { layout, radius, space, useColors } from '@/design';
 import { useT } from '@/i18n';
+import { showActionSheetPanel } from '@/widgets/overlays/ActionSheetPanel';
 
+import { usePluginSearchSources } from '../hooks/usePluginSearchSources';
+import { canSearchPlugin, getSearchTypes } from '../lib/searchSources';
 import { SEARCH_TYPES } from '../lib/searchTypes';
 
 import { SearchResults } from './SearchResults';
-import { SourceDirectory } from './SourceDirectory';
 
 import type { SearchType } from '../lib/searchTypes';
-import type { TabItem } from '@/components/ui/Tabs';
-import type {
-    NavigationState,
-    SceneRendererProps,
-} from 'react-native-tab-view';
 
-/** pager 路由：一条 = 一个支持当前类型的启用源 */
-type SourceRoute = { key: string; title: string };
-
-/**
- * 结果态编排：类型 Tab（点选）在上，源 pager（swipe + pill）在下
- * 两轴——切类型重配源列表并尽量保留当前源（不支持则回落首个）；源经 pager 惰性加载
- * pager 按 type 重挂，保证换类型时各源 scene 全新（不泄漏旧滚动位）；下标由源标识派生，换类型仍能保留源
- */
-export function SearchResultsPane({ query }: { query: string }) {
+/** 搜索结果范围：先选插件，再选插件内的搜索源和媒体类型 */
+export function SearchResultsPane({
+    query,
+    showResults = true,
+}: {
+    query: string;
+    showResults?: boolean;
+}) {
     const t = useT();
     const navigation = useNavigation();
-    const { width } = useWindowDimensions();
-    const layoutClass = useLayoutClass();
+    const colors = useColors();
+    const installedPlugins = useSearchablePlugins();
+    const plugins = useMemo(
+        () => installedPlugins.filter(canSearchPlugin),
+        [installedPlugins],
+    );
+    const [activePluginPlatform, setActivePluginPlatform] = useState<string>();
+    const [activeSourceId, setActiveSourceId] = useState<string>();
     const [type, setType] = useState<SearchType>('music');
-    // 记来源 platform（稳定身份；hash 随更新变、下标随切类型失配）
-    const [activeSourcePlatform, setActiveSourcePlatform] = useState<string>();
-
-    const sources = useSearchablePlugins(type);
-    const routes = useMemo<SourceRoute[]>(
-        () => sources.map(p => ({ key: p.platform, title: p.platform })),
-        [sources],
-    );
-    const sourceByPlatform = useMemo(
-        () => new Map(sources.map(p => [p.platform, p])),
-        [sources],
-    );
-
-    // 当前来源不在可用列表里（切类型 / 启停 / 增删更新）→ 回落到首个可用来源
-    useEffect(() => {
-        const fallback = routes[0]?.key;
-        if (fallback && !routes.some(r => r.key === activeSourcePlatform)) {
-            setActiveSourcePlatform(fallback);
+    const plugin =
+        plugins.find(item => item.platform === activePluginPlatform) ??
+        plugins[0];
+    const dynamicSources =
+        plugin?.supportedMethods.has('getSearchSources') === true;
+    const {
+        sources: searchSources,
+        isLoading: isLoadingSources,
+        isError: isSourceError,
+        refresh: refreshSources,
+    } = usePluginSearchSources(plugin);
+    const activeSource =
+        searchSources.find(source => source.id === activeSourceId) ??
+        searchSources[0];
+    const awaitingDynamicSources =
+        dynamicSources &&
+        isLoadingSources &&
+        searchSources.length === 0 &&
+        (plugin?.searchSources?.length ?? 0) === 0;
+    const types = useMemo(() => {
+        if (!plugin) {
+            return SEARCH_TYPES.slice();
         }
-    }, [routes, activeSourcePlatform]);
+        return awaitingDynamicSources
+            ? []
+            : getSearchTypes(plugin, activeSource);
+    }, [activeSource, awaitingDynamicSources, plugin]);
+    const activeType = types.includes(type) ? type : types[0] ?? 'music';
+    const sourceId = activeSource?.id;
 
-    const index = Math.max(
-        0,
-        routes.findIndex(r => r.key === activeSourcePlatform),
-    );
+    useEffect(() => {
+        if (plugin && plugin.platform !== activePluginPlatform) {
+            setActivePluginPlatform(plugin.platform);
+        }
+        if (!plugin && activePluginPlatform !== undefined) {
+            setActivePluginPlatform(undefined);
+        }
+    }, [activePluginPlatform, plugin]);
+    useEffect(() => {
+        if (activeType !== type) {
+            setType(activeType);
+        }
+    }, [activeType, type]);
+    useEffect(() => {
+        if (activeSource && activeSource.id !== activeSourceId) {
+            setActiveSourceId(activeSource.id);
+        }
+        if (!activeSource && activeSourceId !== undefined) {
+            setActiveSourceId(undefined);
+        }
+    }, [activeSource, activeSourceId]);
 
-    const typeTabs: TabItem<SearchType>[] = SEARCH_TYPES.map(key => ({
-        key,
-        label: t(`media.type.${key}`),
-    }));
-    const sourceItems = useMemo(
-        () => routes.map(r => ({ key: r.key, label: r.title })),
-        [routes],
-    );
-
-    const handleIndexChange = useCallback(
-        (next: number) => {
-            const key = routes[next]?.key;
-            if (key !== undefined) {
-                setActiveSourcePlatform(key);
-            }
-        },
-        [routes],
-    );
-    const renderScene = useCallback(
-        ({ route }: SceneRendererProps & { route: SourceRoute }) => {
-            const plugin = sourceByPlatform.get(route.key);
-            return plugin ? (
-                <SearchResults source={plugin} type={type} query={query} />
-            ) : null;
-        },
-        [sourceByPlatform, type, query],
-    );
-    const renderTabBar = useCallback(
-        (
-            props: SceneRendererProps & {
-                navigationState: NavigationState<SourceRoute>;
-            },
-        ) => {
-            const { routes: r, index: i } = props.navigationState;
-            const activeKey = r[i]?.key;
-            return r.length > 1 && activeKey !== undefined ? (
-                <ChipRow
-                    items={sourceItems}
-                    activeKey={activeKey}
-                    onSelect={props.jumpTo}
-                />
-            ) : null;
-        },
-        [sourceItems],
-    );
+    const openPluginPicker = useCallback(() => {
+        showActionSheetPanel({
+            items: plugins.map(item => ({
+                label: item.platform,
+                selected: item.platform === plugin?.platform,
+                onPress: () => {
+                    setActivePluginPlatform(item.platform);
+                    setActiveSourceId(undefined);
+                },
+            })),
+        });
+    }, [plugin?.platform, plugins]);
+    const openSourcePicker = useCallback(() => {
+        showActionSheetPanel({
+            items: searchSources.map(source => ({
+                label: source.name,
+                selected: source.id === activeSource?.id,
+                onPress: () => setActiveSourceId(source.id),
+            })),
+        });
+    }, [activeSource?.id, searchSources]);
 
     const noSource = (
         <ContentUnavailable
@@ -127,134 +126,141 @@ export function SearchResultsPane({ query }: { query: string }) {
         />
     );
 
-    // 平板横屏 + 多来源：来源目录常驻左栏，右栏 = 类型 Tab + 当前来源的结果；
-    // 单来源退化为竖屏形态（目录没有可比较的对象）。手机 / 竖屏平板走下方 pager
-    const activeKey = routes[index]?.key;
-    const activeSource = sourceByPlatform.get(activeKey ?? '');
-    if (layoutClass === 'tabletLandscape' && routes.length > 1) {
-        return (
-            <View style={styles.wide}>
-                <SourceDirectory
-                    sources={sources}
-                    activePlatform={activeSource?.platform}
-                    onSelect={setActiveSourcePlatform}
+    const selectors = plugin ? (
+        <View style={styles.selectors}>
+            <ScopeButton
+                label={t('search.plugin')}
+                value={plugin.platform}
+                accessibilityLabel={t('search.a11y.selectPlugin')}
+                backgroundColor={colors.surfaceVariant}
+                onPress={openPluginPicker}
+            />
+            {searchSources.length > 1 ? (
+                <ScopeButton
+                    label={t('search.searchSource')}
+                    value={activeSource?.name ?? ''}
+                    accessibilityLabel={t('search.a11y.selectSearchSource')}
+                    backgroundColor={colors.surfaceVariant}
+                    onPress={openSourcePicker}
                 />
-                <View style={styles.wideResults}>
-                    <Tabs items={typeTabs} value={type} onChange={setType} />
-                    {activeKey === undefined ? (
-                        noSource
-                    ) : (
-                        // key=type：换类型时各源 scene 全新（与 pager 同一规则）；同类型内来源 scene 惰性挂载、常驻保活
-                        <KeepAliveScenes
-                            key={type}
-                            routes={routes}
-                            activeKey={activeKey}
-                            renderScene={platform => {
-                                const plugin = sourceByPlatform.get(platform);
-                                return plugin ? (
-                                    <SearchResults
-                                        source={plugin}
-                                        type={type}
-                                        query={query}
-                                    />
-                                ) : null;
-                            }}
-                        />
-                    )}
-                </View>
-            </View>
+            ) : null}
+        </View>
+    ) : null;
+
+    if (!showResults) {
+        return <View style={styles.selectorOnly}>{selectors}</View>;
+    }
+    if (awaitingDynamicSources) {
+        return <Loading variant="fullscreen" />;
+    }
+    if (
+        dynamicSources &&
+        isSourceError &&
+        searchSources.length === 0 &&
+        (plugin?.searchSources?.length ?? 0) === 0
+    ) {
+        return (
+            <ContentUnavailable
+                icon="triangle-alert"
+                title={t('feedback.loadFailed')}
+                action={{
+                    label: t('common.retry'),
+                    onPress: () => {
+                        refreshSources().catch(() => {});
+                    },
+                }}
+                style={styles.fill}
+            />
         );
+    }
+    if (!plugin || types.length === 0) {
+        return noSource;
     }
 
     return (
-        <>
-            <Tabs items={typeTabs} value={type} onChange={setType} />
-            {routes.length === 0 ? (
-                noSource
-            ) : (
-                <TabView
-                    key={type}
-                    style={styles.fill}
-                    navigationState={{ index, routes }}
-                    renderScene={renderScene}
-                    renderTabBar={renderTabBar}
-                    onIndexChange={handleIndexChange}
-                    lazy
-                    initialLayout={{ width }}
-                />
-            )}
-        </>
-    );
-}
-
-/**
- * 横屏右栏的来源 scene 容器：与 TabView 的 lazy + 保活等价——首次选中才挂载，之后常驻，
- * 换来源只切可见层。各源的滚动位、翻页态互不干扰（设计稿要求来源间对照时状态各自保留）。
- * 隐藏层不可点、对读屏不可达
- */
-function KeepAliveScenes({
-    routes,
-    activeKey,
-    renderScene,
-}: {
-    routes: readonly SourceRoute[];
-    activeKey: string;
-    renderScene: (key: string) => ReactNode;
-}) {
-    const [visited, setVisited] = useState<ReadonlySet<string>>(
-        () => new Set([activeKey]),
-    );
-    useEffect(() => {
-        setVisited(prev =>
-            prev.has(activeKey) ? prev : new Set(prev).add(activeKey),
-        );
-    }, [activeKey]);
-    return (
         <View style={styles.fill}>
-            {routes
-                .filter(route => visited.has(route.key))
-                .map(route => {
-                    const active = route.key === activeKey;
-                    return (
-                        <View
-                            key={route.key}
-                            style={[
-                                styles.scene,
-                                active ? styles.sceneShown : styles.sceneHidden,
-                            ]}
-                            pointerEvents={active ? 'auto' : 'none'}
-                            accessibilityElementsHidden={!active}
-                            importantForAccessibility={
-                                active ? 'auto' : 'no-hide-descendants'
-                            }
-                        >
-                            {renderScene(route.key)}
-                        </View>
-                    );
-                })}
+            {selectors}
+            <Tabs
+                items={types.map(key => ({
+                    key,
+                    label: t(`media.type.${key}`),
+                }))}
+                value={activeType}
+                onChange={setType}
+            />
+            <SearchResults
+                key={`${plugin.platform}:${
+                    activeSource?.id ?? ''
+                }:${activeType}`}
+                source={plugin}
+                sourceId={sourceId}
+                type={activeType}
+                query={query}
+            />
         </View>
     );
 }
 
+function ScopeButton({
+    label,
+    value,
+    accessibilityLabel,
+    backgroundColor,
+    onPress,
+}: {
+    label: string;
+    value: string;
+    accessibilityLabel: string;
+    backgroundColor: string;
+    onPress: () => void;
+}) {
+    const colors = useColors();
+    return (
+        <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`${accessibilityLabel}: ${value}`}
+            onPress={onPress}
+            style={({ pressed }) => [
+                styles.selector,
+                { backgroundColor: pressed ? colors.ripple : backgroundColor },
+            ]}
+        >
+            <Text size="xs" color="textSecondary" numberOfLines={1}>
+                {label}
+            </Text>
+            <View style={styles.selectorValue}>
+                <Text size="sm" weight="medium" numberOfLines={1}>
+                    {value}
+                </Text>
+                <Icon name="chevron-down" size="xs" color="textSecondary" />
+            </View>
+        </Pressable>
+    );
+}
+
 const styles = StyleSheet.create({
-    scene: {
-        position: 'absolute',
-        top: 0,
-        left: 0,
-        right: 0,
-        bottom: 0,
+    fill: { flex: 1 },
+    selectorOnly: {
+        flexGrow: 0,
     },
-    sceneShown: { opacity: 1, zIndex: 1 },
-    sceneHidden: { opacity: 0, zIndex: 0 },
-    wide: {
-        flex: 1,
+    selectors: {
         flexDirection: 'row',
+        gap: space.sm,
+        paddingHorizontal: layout.screenGutter,
+        paddingVertical: space.sm,
     },
-    wideResults: {
+    selector: {
         flex: 1,
         minWidth: 0,
+        gap: 2,
+        paddingHorizontal: space.md,
+        paddingVertical: space.sm,
+        borderRadius: radius.md,
     },
-    fill: {
-        flex: 1,
+    selectorValue: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        gap: space.xs,
     },
 });

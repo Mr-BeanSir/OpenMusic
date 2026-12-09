@@ -22,7 +22,7 @@ extensions.configure(com.facebook.react.ReactSettingsExtension){ ex ->
     }
 }
 expoAutolinking.useExpoModules()
-rootProject.name = 'MusicFree'
+rootProject.name = 'OpenMusic'
 expoAutolinking.useExpoVersionCatalog()
 include ':app'
 include ':audiotags'

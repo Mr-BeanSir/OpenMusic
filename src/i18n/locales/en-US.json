@@ -23,6 +23,7 @@
         "more": "More",
         "reset": "Reset",
         "retry": "Retry",
+        "refresh": "Refresh",
         "back": "Back",
         "managePlugins": "Manage Plugins",
         "countUnit": {
@@ -299,7 +300,7 @@
         "fontSize": "Size",
         "lockedHint": "Locked. Unlock it in floating lyrics settings",
         "a11y": {
-            "openApp": "Open MusicFree",
+            "openApp": "Open OpenMusic",
             "close": "Close floating lyrics",
             "lock": "Lock lyrics card",
             "settings": "Floating lyrics settings",
@@ -315,7 +316,7 @@
         "title": "Overlay Permission Required",
         "message": "Floating lyrics need to display over other apps. Grant the overlay permission in system settings.",
         "confirm": "Open Settings",
-        "backgroundHint": "Overlay permission required. Open MusicFree and try again.",
+        "backgroundHint": "Overlay permission required. Open OpenMusic and try again.",
         "openSettingsFailed": "Couldn't open system settings. Please grant \"Display over other apps\" manually."
     },
     "equalizerPanel": {
@@ -628,6 +629,8 @@
         "prompt": "Search songs, albums, artists, or playlists",
         "history": "Search history",
         "sources": "Sources",
+        "plugin": "Plugin",
+        "searchSource": "Search source",
         "noResults": "No results found",
         "noSource": "No search source available",
         "noSourceHint": "Enable a plugin that supports this type, then try again",
@@ -637,6 +640,8 @@
         },
         "a11y": {
             "searchField": "Search field",
+            "selectPlugin": "Select search plugin",
+            "selectSearchSource": "Select search source",
             "searchHistory": "Search history {query}",
             "removeSearchHistory": "Remove “{query}” from search history"
         }
@@ -680,12 +685,16 @@
         "playlists": {
             "local": "Mine",
             "starred": "Starred",
+            "localPlatform": "Local",
+            "noPlatforms": "No visible platforms",
+            "manageVisibility": "Manage visibility",
             "empty": "No playlists yet",
             "createPlaylist": "New playlist",
             "playlistName": "Playlist name",
             "batchManage": "Batch manage"
         },
         "drawer": {
+            "visibility": "Show / hide",
             "theme": "Theme",
             "language": "Language",
             "settings": "Settings",
@@ -696,12 +705,29 @@
             "closeDrawer": "Close menu",
             "openDrawer": "Open menu",
             "createPlaylist": "New playlist",
+            "refreshPlaylists": "Refresh playlists",
             "openHistory": "Open play history",
             "openLocalMusic": "Open local music",
             "openDownloadManager": "Open downloads",
             "openTopList": "Open charts",
             "openRecommendPlaylists": "Open recommended playlists"
         }
+    },
+    "visibilitySettings": {
+        "title": "Show / hide",
+        "platforms": "Playlist platforms",
+        "showPlatform": "Show {platform}",
+        "hidePlatform": "Hide {platform}"
+    },
+    "pluginUserPlaylistEditor": {
+        "title": "Edit playlist",
+        "deleteTitle": "Delete playlist",
+        "deleteMessage": "Delete “{name}”?",
+        "readOnly": "This playlist cannot be edited",
+        "name": "Playlist name",
+        "description": "Description",
+        "visibility": "Playlist visibility",
+        "public": "Public"
     },
     "importMedia": {
         "music": "Import track",
@@ -1175,8 +1201,8 @@
         "legacyAppOnly": "For app 0.x only · Some features may not work",
         "installConfirm": {
             "title": "Confirm Plugin Installation",
-            "fromUrls": "MusicFree will install from the following:\n{urls}",
-            "fromFile": "MusicFree will install the plugin from “{name}”.",
+            "fromUrls": "OpenMusic will install from the following:\n{urls}",
+            "fromFile": "OpenMusic will install the plugin from “{name}”.",
             "confirm": "Install"
         },
         "updateResult": {
@@ -1340,7 +1366,7 @@
             "notFound": "The remote file or directory was not found. Check the server address and backup path.",
             "rateLimited": "Too many requests. Try again later.",
             "storageFull": "The server has insufficient storage or quota.",
-            "tooLarge": "This backup exceeds MusicFree’s 64 MiB backup limit, so select fewer items in “What to back up” and try again.",
+            "tooLarge": "This backup exceeds OpenMusic’s 64 MiB backup limit, so select fewer items in “What to back up” and try again.",
             "unsupported": "The server does not support this request. Check the request method and status code in the error log."
         },
         "title": "Backup & restore",
@@ -1366,7 +1392,7 @@
             },
             "overReadLimit": {
                 "title": "Backup finished",
-                "message": "Your backup was saved. It exceeds 64 MiB, so this version of MusicFree can’t restore it, even on this device. Select fewer items in “What to back up,” then choose “Save to Downloads” again."
+                "message": "Your backup was saved. It exceeds 64 MiB, so this version of OpenMusic can’t restore it, even on this device. Select fewer items in “What to back up,” then choose “Save to Downloads” again."
             }
         },
         "webdav": {
@@ -1389,7 +1415,7 @@
             "urlConfirm": "Read backup",
             "notBackup": {
                 "title": "Invalid backup",
-                "message": "Use a valid backup exported by MusicFree."
+                "message": "Use a valid backup exported by OpenMusic."
             },
             "corrupt": {
                 "title": "Invalid backup data",
@@ -1652,7 +1678,7 @@
         "insecureWarning": "This address isn't HTTPS. Your username, password, and backup contents travel in the clear",
         "test": "Test connection",
         "testOk": "Connected",
-        "testFailed": "Connection failed: {reason}. You can still save these settings; MusicFree will try to connect again when WebDAV is used",
+        "testFailed": "Connection failed: {reason}. You can still save these settings; OpenMusic will try to connect again when WebDAV is used",
         "testTimedOut": "Connection timed out: the server never responded. Check the address, port, and network, then try again. You can still save these settings"
     },
     "settings": {

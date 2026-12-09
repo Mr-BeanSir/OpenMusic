@@ -318,6 +318,7 @@ describe('createBackup', () => {
         const set: Record<string, unknown> = {
             'basic.autoUpdatePlugin': true,
             'musicDetail.defaultView': 'lyric',
+            'playlist.hiddenPlatforms': ['本地'],
             'lyric.autoSearchLyric': true,
             'lyric.fontSize': 'large',
             'floatingLyric.enabled': true,

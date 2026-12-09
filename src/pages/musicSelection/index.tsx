@@ -1,4 +1,5 @@
 import { useRoute, type RouteProp } from '@react-navigation/native';
+import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo } from 'react';
 import { StyleSheet } from 'react-native';
 
@@ -10,6 +11,7 @@ import { showToast } from '@/components/overlay';
 import { ContentUnavailable } from '@/components/ui/ContentUnavailable';
 import { Loading } from '@/components/ui/Loading';
 import { ReorderableMediaList } from '@/components/ui/reorderableMediaList/ReorderableMediaList';
+import { pluginQueryKey, usePlugin } from '@/core/plugin';
 import { useBackAction } from '@/hooks/useBackAction';
 import { useEditableList } from '@/hooks/useEditableList';
 import { useSelectionMode } from '@/hooks/useSelectionMode';
@@ -41,13 +43,40 @@ export default function MusicSelectionScreen() {
                 'MusicSelection'
             >
         >();
+    const pluginPlatform =
+        route.params.kind === 'pluginPlaylist'
+            ? route.params.platform
+            : undefined;
+    const plugin = usePlugin(pluginPlatform ?? '');
+    const queryClient = useQueryClient();
+    const onPluginPlaylistChanged = useCallback(
+        () =>
+            pluginPlatform && plugin
+                ? queryClient.invalidateQueries({
+                      queryKey: pluginQueryKey(
+                          pluginPlatform,
+                          'playlistInfo',
+                          plugin.hash,
+                      ),
+                  })
+                : Promise.resolve(),
+        [plugin, pluginPlatform, queryClient],
+    );
     const source = useMemo(
-        () => getSelectionSource(route.params),
-        [route.params],
+        () =>
+            getSelectionSource(
+                route.params,
+                pluginPlatform ? plugin : undefined,
+                onPluginPlaylistChanged,
+            ),
+        [onPluginPlaylistChanged, plugin, pluginPlatform, route.params],
     );
     // generic 的快照跨 source 重建留存（claim 读即删），离页时释放
     const ticket =
-        route.params.kind === 'generic' ? route.params.ticket : undefined;
+        route.params.kind === 'generic' ||
+        route.params.kind === 'pluginPlaylist'
+            ? route.params.ticket
+            : undefined;
     useEffect(
         () => () => {
             if (ticket !== undefined) {

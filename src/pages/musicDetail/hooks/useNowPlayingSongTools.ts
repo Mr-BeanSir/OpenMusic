@@ -20,6 +20,7 @@ import { playlist, useIsFavorite } from '@/core/playlist';
 import { usePlugin } from '@/core/plugin';
 import { useT } from '@/i18n';
 import { isLocalPlatform } from '@/utils/media';
+import { usePluginMusicFavorite } from '@/widgets/hooks/usePluginMusicFavorite';
 import { useRequestDownload } from '@/widgets/hooks/useRequestDownload';
 
 import type { MusicItem, QualityKey } from '@/types';
@@ -48,11 +49,21 @@ export interface NowPlayingSongTools {
 export function useNowPlayingSongTools(): NowPlayingSongTools {
     const t = useT();
     const currentMusic = useCurrentMusic();
-    const isFavorited = useIsFavorite(currentMusic ?? NO_REF);
+    const localFavorited = useIsFavorite(currentMusic ?? NO_REF);
     const quality = usePreferredQuality();
     const rate = usePlaybackRate();
     const eqAvailable = useEqualizerAvailable();
     const plugin = usePlugin(currentMusic?.platform ?? '');
+    const remoteFavorite = usePluginMusicFavorite(
+        currentMusic ?? (NO_REF as MusicItem),
+    );
+    const remoteFavoriteSupported =
+        plugin?.collectionCapabilities?.favoriteMusic === true &&
+        plugin.supportedMethods.has('isMusicFavorite') &&
+        plugin.supportedMethods.has('setMusicFavorite');
+    const isFavorited = remoteFavoriteSupported
+        ? remoteFavorite.isFavorite
+        : localFavorited;
     const supportsComment =
         currentMusic != null &&
         (plugin?.supportedMethods.has('getMusicComments') ?? false);
@@ -69,12 +80,13 @@ export function useNowPlayingSongTools(): NowPlayingSongTools {
         if (!currentMusic) {
             return;
         }
-        playlist
-            .toggleFavorite(currentMusic)
-            .catch(() =>
-                showToast(t('feedback.operationFailed'), { type: 'error' }),
-            );
-    }, [currentMusic, t]);
+        (remoteFavoriteSupported
+            ? remoteFavorite.setFavorite(!isFavorited)
+            : playlist.toggleFavorite(currentMusic)
+        ).catch(() =>
+            showToast(t('feedback.operationFailed'), { type: 'error' }),
+        );
+    }, [currentMusic, isFavorited, remoteFavorite, remoteFavoriteSupported, t]);
 
     return {
         currentMusic,

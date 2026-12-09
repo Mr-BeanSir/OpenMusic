@@ -183,6 +183,17 @@ describe('配置值域校验', () => {
         );
     });
 
+    it('隐藏平台配置只接收非空字符串数组', () => {
+        expect(config.get('playlist.hiddenPlatforms')).toEqual([]);
+        expect(config.isValid('playlist.hiddenPlatforms', ['musicdou'])).toBe(
+            true,
+        );
+        expect(config.isValid('playlist.hiddenPlatforms', [''])).toBe(false);
+        expect(
+            config.isValid('playlist.hiddenPlatforms', ['musicdou', 1]),
+        ).toBe(false);
+    });
+
     it('缺值一律不合法（undefined / null 不能当作合法配置值写入）', () => {
         expect(config.isValid('basic.autoUpdatePlugin', undefined)).toBe(false);
         expect(config.isValid('lyric.fontSize', null)).toBe(false);

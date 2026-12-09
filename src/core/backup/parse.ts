@@ -540,6 +540,6 @@ export function parseBackupText(text: string): ParseBackupResult {
     ) {
         return parseV2(obj, 'future');
     }
-    // 5 其余 → 非 MusicFree 备份
+    // 5 其余 → 非 OpenMusic 备份
     return { ok: false, reason: 'notBackup' };
 }

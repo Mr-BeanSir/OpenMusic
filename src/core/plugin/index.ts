@@ -17,6 +17,10 @@ import { checkAppVersion, createLegacyAdapter } from './legacyCompat';
 import { localPlugin } from './localPlugin';
 import { readLocalSource } from './localSource';
 import { PluginMeta } from './meta';
+import {
+    normalizeCollectionCapabilities,
+    normalizeSearchSources,
+} from './normalizer';
 import { PluginImpl } from './plugin';
 import { compile, createSandboxEnv } from './sandbox';
 import { sourcePluginOf } from './sourcePlugin';
@@ -529,8 +533,12 @@ export class PluginManager implements IPluginManager, IPluginTransfer {
                     !disabled.has(plugin.platform) &&
                     plugin.supportedMethods.has('search') &&
                     (type === undefined ||
-                        plugin.supportedSearchTypes === undefined ||
-                        plugin.supportedSearchTypes.includes(type)),
+                        (plugin.searchSources && plugin.searchSources.length > 0
+                            ? plugin.searchSources.some(source =>
+                                  source.supportedTypes.includes(type),
+                              )
+                            : plugin.supportedSearchTypes === undefined ||
+                              plugin.supportedSearchTypes.includes(type))),
             );
     }
 
@@ -1157,6 +1165,10 @@ export class PluginManager implements IPluginManager, IPluginTransfer {
             // raw 存（可含 legacy 'sheet'），在方法调用边界归一化
             defaultSearchType: definition.defaultSearchType,
             supportedSearchTypes: definition.supportedSearchType,
+            collectionCapabilities: normalizeCollectionCapabilities(
+                definition.collectionCapabilities,
+            ),
+            searchSources: normalizeSearchSources(definition.searchSources),
             userVariables: definition.userVariables,
         };
     }
@@ -1495,6 +1507,7 @@ export function providePluginManager(instance: IPluginManager): void {
 export {
     usePlugins,
     useSearchablePlugins,
+    usePluginsWithCollectionCapabilities,
     usePluginsWithMethods,
     usePluginEnabled,
     usePluginUserVariables,
