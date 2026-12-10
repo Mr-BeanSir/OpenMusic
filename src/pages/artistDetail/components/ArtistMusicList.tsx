@@ -41,13 +41,8 @@ export function ArtistMusicList({
     }, []);
 
     const renderItem = useCallback(
-        ({ item, index }: { item: MusicItem; index: number }) => (
-            <MusicRow
-                item={item}
-                position={index + 1}
-                onPress={playFrom}
-                onMore={openMenu}
-            />
+        ({ item }: { item: MusicItem; index: number }) => (
+            <MusicRow item={item} onPress={playFrom} onMore={openMenu} />
         ),
         [playFrom, openMenu],
     );

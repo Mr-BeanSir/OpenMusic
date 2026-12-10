@@ -248,6 +248,11 @@ export async function writeCachedMiss(ref: MediaRef): Promise<void> {
     await removeQuietly(`${CACHE_DIR}/${hash}.json`);
 }
 
+/** 歌词地址补到当前曲时清掉过早记录的无词标记，保留已验证的正缓存。 */
+export async function clearCachedMiss(ref: MediaRef): Promise<void> {
+    await removeQuietly(`${CACHE_DIR}/${mediaHash(ref)}.none`);
+}
+
 /**
  * 清掉自定义歌词目录里中断残留的临时文件（保存中途进程退出留下的 `.writing`）
  * 只清超过 TEMP_STALE_MS 的，不碰可能正在写的；备份文件不在此清理——它可能是唯一的旧稿

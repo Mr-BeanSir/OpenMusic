@@ -79,14 +79,6 @@ const APP_UPDATE_DEMO_RELEASE = {
         '【修复】插件说明里的表格显示错乱',
         '旧清单里不带类型前缀的条目照常显示',
     ],
-    changeLogEn: [
-        '[New] Word-by-word lyric highlighting',
-        '[New] Show plugin-provided transliterations (off by default)',
-        '[New] Install plugins from a link or a .js file',
-        '[Improved] Release notes follow the interface language',
-        '[Fixed] Some songs downloaded in 0.x failed to play',
-        '[Fixed] Tables in plugin usage guides displayed incorrectly',
-    ],
     downloadUrls: [
         'https://example.com/download',
         'https://example.com/mirror-1',
@@ -1151,11 +1143,10 @@ function MusicRowDemo() {
                 MusicRow（点按真实播放，当前曲高亮）
             </Text>
             <Box style={[styles.listCard, { backgroundColor: colors.surface }]}>
-                {MUSIC_ROW_SONGS.map((item, i) => (
+                {MUSIC_ROW_SONGS.map(item => (
                     <MusicRow
                         key={item.id}
                         item={item}
-                        position={i === 0 ? 1 : undefined}
                         onMore={m => showToast(`更多：${m.title}`)}
                     />
                 ))}

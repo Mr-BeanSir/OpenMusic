@@ -8,6 +8,7 @@ import { mediaKey } from '@/utils/media';
 import {
     readCachedLyric,
     readCustomLyric,
+    clearCachedMiss,
     writeCachedLyric,
     writeCachedMiss,
 } from './fileStore';
@@ -29,6 +30,7 @@ jest.mock('./fileStore', () => ({
     writeCustomLyric: jest.fn(async () => undefined),
     writeCachedLyric: jest.fn(async () => undefined),
     writeCachedMiss: jest.fn(async () => undefined),
+    clearCachedMiss: jest.fn(async () => undefined),
     deleteCustomLyric: jest.fn(async () => undefined),
     pruneLyricCache: jest.fn(async () => undefined),
     pruneCustomLyricTemps: jest.fn(async () => undefined),
@@ -46,12 +48,14 @@ const mockReadCache = jest.mocked(readCachedLyric);
 const mockReadCustom = jest.mocked(readCustomLyric);
 const mockWriteCache = jest.mocked(writeCachedLyric);
 const mockWriteMiss = jest.mocked(writeCachedMiss);
+const mockClearMiss = jest.mocked(clearCachedMiss);
 
 beforeEach(() => {
     mockReadCache.mockReset().mockResolvedValue({ kind: 'absent' });
     mockReadCustom.mockReset().mockResolvedValue(null);
     mockWriteCache.mockReset().mockResolvedValue(undefined);
     mockWriteMiss.mockReset().mockResolvedValue(undefined);
+    mockClearMiss.mockReset().mockResolvedValue(undefined);
 });
 
 const SONG: MusicItem = {
@@ -87,7 +91,7 @@ const STRUCTURED = {
 
 const flush = () => new Promise(resolve => setTimeout(resolve, 0));
 
-function makeHarness(getLyric: () => Promise<unknown>) {
+function makeHarness(getLyric: (item?: MusicItem) => Promise<unknown>) {
     let currentCb: ((item: MusicItem | null) => void) | undefined;
     let progressCb: ((progress: Progress) => void) | undefined;
     let position = 0;
@@ -142,6 +146,12 @@ function makeHarness(getLyric: () => Promise<unknown>) {
             currentCb?.(item);
             await flush();
         },
+        async update(item: MusicItem) {
+            currentCb?.(item);
+            await flush();
+            await flush();
+            await flush();
+        },
         seek(pos: number) {
             position = pos;
             progressCb?.({ position: pos, duration: 0, buffered: 0 });
@@ -150,6 +160,33 @@ function makeHarness(getLyric: () => Promise<unknown>) {
 }
 
 describe('插件返回结构化歌词', () => {
+    it('详情在初次空歌词后补回歌词 URL 时清除负缓存并重试', async () => {
+        mockReadCache.mockResolvedValue({ kind: 'absent' });
+        const h = makeHarness(async item =>
+            item?.lyricsUrl ? { rawLrc: '[00:01.00]详情歌词' } : null,
+        );
+
+        await h.play(SONG);
+        expect(atomStore.get(lyricAtom).status).toBe('unavailable');
+        expect(h.pluginGetLyric).toHaveBeenCalledTimes(1);
+        expect(mockWriteMiss).toHaveBeenCalledWith(SONG);
+
+        await h.update({
+            ...SONG,
+            lyricsUrl: 'https://music.example/song.lrc',
+        });
+
+        expect(mockClearMiss).toHaveBeenCalledWith(
+            expect.objectContaining({ platform: SONG.platform, id: SONG.id }),
+        );
+        expect(h.pluginGetLyric).toHaveBeenCalledTimes(2);
+        expect(h.pluginGetLyric.mock.calls[1]?.[0]).toMatchObject({
+            lyricsUrl: 'https://music.example/song.lrc',
+        });
+        expect(atomStore.get(lyricAtom).status).toBe('loaded');
+        expect(atomStore.get(lyricAtom).lines[0]?.text).toBe('详情歌词');
+    });
+
     it('发布的歌词行带片段、音译、背景标记；译文由顶层合进非背景行', async () => {
         const h = makeHarness(async () => STRUCTURED);
 

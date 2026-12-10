@@ -87,13 +87,8 @@ export function LocalMusicAllView() {
     }, []);
 
     const renderItem = useCallback(
-        ({ item, index }: { item: MusicItem; index: number }) => (
-            <MusicRow
-                item={item}
-                position={index + 1}
-                onPress={playFrom}
-                onMore={openItemMenu}
-            />
+        ({ item }: { item: MusicItem; index: number }) => (
+            <MusicRow item={item} onPress={playFrom} onMore={openItemMenu} />
         ),
         [playFrom, openItemMenu],
     );

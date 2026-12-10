@@ -13,6 +13,7 @@ import { useT } from '@/i18n';
 import { showActionSheetPanel } from '@/widgets/overlays/ActionSheetPanel';
 
 import { usePluginSearchSources } from '../hooks/usePluginSearchSources';
+import { openAfterKeyboardDismiss } from '../lib/openAfterKeyboardDismiss';
 import { canSearchPlugin, getSearchTypes } from '../lib/searchSources';
 import { SEARCH_TYPES } from '../lib/searchTypes';
 
@@ -92,24 +93,28 @@ export function SearchResultsPane({
     }, [activeSource, activeSourceId]);
 
     const openPluginPicker = useCallback(() => {
-        showActionSheetPanel({
-            items: plugins.map(item => ({
-                label: item.platform,
-                selected: item.platform === plugin?.platform,
-                onPress: () => {
-                    setActivePluginPlatform(item.platform);
-                    setActiveSourceId(undefined);
-                },
-            })),
+        openAfterKeyboardDismiss(() => {
+            showActionSheetPanel({
+                items: plugins.map(item => ({
+                    label: item.platform,
+                    selected: item.platform === plugin?.platform,
+                    onPress: () => {
+                        setActivePluginPlatform(item.platform);
+                        setActiveSourceId(undefined);
+                    },
+                })),
+            });
         });
     }, [plugin?.platform, plugins]);
     const openSourcePicker = useCallback(() => {
-        showActionSheetPanel({
-            items: searchSources.map(source => ({
-                label: source.name,
-                selected: source.id === activeSource?.id,
-                onPress: () => setActiveSourceId(source.id),
-            })),
+        openAfterKeyboardDismiss(() => {
+            showActionSheetPanel({
+                items: searchSources.map(source => ({
+                    label: source.name,
+                    selected: source.id === activeSource?.id,
+                    onPress: () => setActiveSourceId(source.id),
+                })),
+            });
         });
     }, [activeSource?.id, searchSources]);
 

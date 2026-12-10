@@ -230,15 +230,15 @@ export function MusicCollectionDetail({ source }: MusicCollectionDetailProps) {
         : [];
 
     const renderItem = useCallback(
-        ({ item, index }: { item: MusicItem; index: number }) => (
+        ({ item }: { item: MusicItem; index: number }) => (
             <MusicRow
                 item={item}
-                position={index + 1}
                 onPress={playFrom}
                 onMore={openItemMenu}
+                showPlatformTag={source.kind !== 'playlist'}
             />
         ),
-        [playFrom, openItemMenu],
+        [playFrom, openItemMenu, source.kind],
     );
 
     const listHeader = (

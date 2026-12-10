@@ -15,7 +15,12 @@ import type { AlbumItemBase, ArtistItem, PlaylistItemBase } from '@/types';
 type MediaRowProps =
     | { type: 'album'; item: AlbumItemBase; onPress: () => void }
     | { type: 'artist'; item: ArtistItem; onPress: () => void }
-    | { type: 'playlist'; item: PlaylistItemBase; onPress: () => void };
+    | {
+          type: 'playlist';
+          item: PlaylistItemBase;
+          onPress: () => void;
+          showPlatformTag?: boolean;
+      };
 
 /** 类型 → a11y 前缀文案 key（媒体类型词汇既有） */
 const TYPE_LABEL_KEY = {
@@ -32,6 +37,8 @@ const TYPE_LABEL_KEY = {
 export function MediaRow(props: MediaRowProps) {
     const { type, onPress } = props;
     const t = useT();
+    const showPlatformTag =
+        props.type !== 'playlist' || props.showPlatformTag !== false;
 
     // 曲数同样来自插件：只认有限数字
     const songCount = (n: unknown): string | undefined =>
@@ -68,7 +75,7 @@ export function MediaRow(props: MediaRowProps) {
         t(TYPE_LABEL_KEY[type]),
         title,
         subtitle,
-        props.item.platform,
+        showPlatformTag ? props.item.platform : '',
     ]
         .filter(Boolean)
         .join('，');
@@ -94,9 +101,11 @@ export function MediaRow(props: MediaRowProps) {
                     <Text size="md" numberOfLines={1} style={styles.title}>
                         {title}
                     </Text>
-                    <View style={styles.tagSlot}>
-                        <Tag label={props.item.platform} />
-                    </View>
+                    {showPlatformTag ? (
+                        <View style={styles.tagSlot}>
+                            <Tag label={props.item.platform} />
+                        </View>
+                    ) : null}
                 </Box>
             }
             subtitle={

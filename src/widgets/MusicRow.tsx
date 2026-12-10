@@ -4,33 +4,43 @@ import { Box } from '@/components/ui/Box';
 import { Icon } from '@/components/ui/Icon';
 import { IconButton } from '@/components/ui/IconButton';
 import { ListItem } from '@/components/ui/ListItem';
+import { MediaCover } from '@/components/ui/MediaCover';
 import { Tag } from '@/components/ui/Tag';
 import { Text } from '@/components/ui/Text';
 import { useHasLocalFile } from '@/core/mediaMeta';
 import { player, useIsCurrentMusic } from '@/core/player';
-import { space } from '@/design';
+import { borderWidth, radius, space, useColors } from '@/design';
 import { useT } from '@/i18n';
 import { isLocalPlatform } from '@/utils/media';
 import { firstNonBlank } from '@/utils/text';
+import { formatDurationLabel } from '@/utils/time';
 
 import type { MusicItem } from '@/types';
 
 interface MusicRowProps {
     item: MusicItem;
-    /** 从 1 开始的行号，有固定顺序的上下文传入（历史 / 歌单）；搜索不传即无前导槽 */
-    position?: number;
     /** 点按行为；缺省播放该曲，搜索页注入 clickMusicInSearch 感知的处理器 */
     onPress?: (item: MusicItem) => void;
     /** 尾部「更多」处理器；提供则渲染 ellipsis-vertical，由调用方打开条目级 ActionSheet */
     onMore?: (item: MusicItem) => void;
+    /** 搜索结果等已提供来源选择器的列表可隐藏行内平台标签 */
+    showPlatformTag?: boolean;
+    /** 搜索结果无封面时不占用占位图槽，其余歌曲列表固定展示槽位 */
+    showArtworkPlaceholder?: boolean;
 }
 
 /**
- * player-aware 的单曲行：包裹 ListItem，按 useIsCurrentMusic 把当前曲标为 selected
- * 平台走 Tag，无封面；尾部「更多」委托 onMore，点按缺省播放该曲
+ * player-aware 的单曲行：封面、标题、时长与歌曲信息共用一套布局
  */
-export function MusicRow({ item, position, onPress, onMore }: MusicRowProps) {
+export function MusicRow({
+    item,
+    onPress,
+    onMore,
+    showPlatformTag = true,
+    showArtworkPlaceholder = true,
+}: MusicRowProps) {
     const t = useT();
+    const colors = useColors();
     const isCurrent = useIsCurrentMusic(item);
     /**
      * 「已下载」标志：**非本地来源** + 设备上有文件
@@ -54,11 +64,16 @@ export function MusicRow({ item, position, onPress, onMore }: MusicRowProps) {
     // 副标题「歌手 - 专辑」；歌手缺失回退未知歌手（副标题恒有一行），专辑缺失不留多余连接符
     const artist = firstNonBlank(item.artist) ?? t('media.unknownArtist');
     const album = firstNonBlank(item.album);
+    const artwork = firstNonBlank(item.artwork);
     const subtitle = [artist, album].filter(Boolean).join(' - ');
+    const durationLabel = formatDurationLabel(
+        Number.isFinite(item.duration) ? item.duration : 0,
+    );
     // 行读屏名含未截断的平台（Tag 自身 a11y 隐藏）；分隔符对齐设计走查稿
     // 已下载标志是纯图标，其含义必须进读屏名，否则这条信息对读屏用户不存在
     const a11yLabel = [
         title,
+        durationLabel,
         subtitle,
         item.platform,
         showDownloadedMark ? t('musicRow.a11y.downloaded') : '',
@@ -70,21 +85,13 @@ export function MusicRow({ item, position, onPress, onMore }: MusicRowProps) {
         <ListItem
             selected={isCurrent}
             leading={
-                position != null ? (
-                    <View style={styles.positionSlot}>
-                        {/* 隐形占位：in-flow 撑出一行高，给绝对定位的序号提供垂直基准 */}
-                        <Text size="md" style={styles.positionGhost}>
-                            0
-                        </Text>
-                        <Text
-                            size="md"
-                            color="textSecondary"
-                            numberOfLines={1}
-                            style={styles.positionValue}
-                        >
-                            {position}
-                        </Text>
-                    </View>
+                artwork || showArtworkPlaceholder ? (
+                    <MediaCover
+                        source={artwork}
+                        fallbackIcon="list-music"
+                        size={48}
+                        radius={radius.sm}
+                    />
                 ) : undefined
             }
             title={
@@ -97,31 +104,37 @@ export function MusicRow({ item, position, onPress, onMore }: MusicRowProps) {
                     >
                         {title}
                     </Text>
-                    <View style={styles.tagSlot}>
-                        <Tag label={item.platform} />
-                    </View>
+                    {showPlatformTag ? (
+                        <View style={styles.tagSlot}>
+                            <Tag label={item.platform} />
+                        </View>
+                    ) : null}
                 </Box>
             }
             subtitle={
-                subtitle ? (
-                    <Box row align="center" gap="xs">
-                        <Text
-                            size="xs"
-                            color="textSecondary"
-                            numberOfLines={1}
-                            style={styles.subtitleText}
-                        >
-                            {subtitle}
+                <Box row align="center" gap="xs">
+                    <View
+                        style={[
+                            styles.durationTag,
+                            { borderColor: colors.warning },
+                        ]}
+                    >
+                        <Text size="xs" color="warning" numberOfLines={1}>
+                            {durationLabel}
                         </Text>
-                        {showDownloadedMark ? (
-                            <Icon
-                                name="circle-check"
-                                size="xs"
-                                color="success"
-                            />
-                        ) : null}
-                    </Box>
-                ) : undefined
+                    </View>
+                    <Text
+                        size="xs"
+                        color="textSecondary"
+                        numberOfLines={1}
+                        style={styles.subtitleText}
+                    >
+                        {subtitle || artist}
+                    </Text>
+                    {showDownloadedMark ? (
+                        <Icon name="circle-check" size="xs" color="success" />
+                    ) : null}
+                </Box>
             }
             trailing={
                 onMore != null ? (
@@ -149,26 +162,15 @@ export function MusicRow({ item, position, onPress, onMore }: MusicRowProps) {
 }
 
 const styles = StyleSheet.create({
+    durationTag: {
+        flexShrink: 0,
+        borderWidth: borderWidth.hairline,
+        borderRadius: radius.sm,
+        paddingHorizontal: space.xs,
+    },
     // 副标题让位给尾部的已下载标志：文字可压缩，图标不被挤出行外
     subtitleText: {
         flexShrink: 1,
-    },
-    // 固定 24 列占位（标题起点不随序号位数移动）
-    positionSlot: {
-        width: space.xl,
-    },
-    // 隐形占位：仅 in-flow 撑出一行高、不显示（给绝对定位的序号提供垂直基准）
-    positionGhost: {
-        opacity: 0,
-    },
-    // 序号绝对居中于 24 列：超 3 位向两侧对称溢出到 [0,56]，不撑宽/不换行/不截断，对齐 Skia 版
-    positionValue: {
-        position: 'absolute',
-        top: 0,
-        bottom: 0,
-        left: -space.lg,
-        right: -space.lg,
-        textAlign: 'center',
     },
     title: {
         flex: 1,

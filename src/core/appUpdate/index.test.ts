@@ -1,5 +1,5 @@
 /**
- * AppUpdate 单测：多源并发取最高版本、清单形状校验、下载地址协议白名单、
+ * AppUpdate 单测：GitHub release 解析、下载地址白名单、
  * 版本号严格校验（范围表达式不得被当成新版）、「已最新」与「取不到清单」的区分
  * 清单来自网络、不可信，故校验用例比正常路径多
  */
@@ -50,21 +50,66 @@ jest.mock('@/infra/device', () => ({ appVersion: '1.0.0' }));
 
 const mockedGet = axios.get as jest.MockedFunction<typeof axios.get>;
 
-const HOSTS = ['gitee.com', 'raw.githubusercontent.com', 'cdn.jsdelivr.net'];
+const LATEST_RELEASE_URL =
+    'https://api.github.com/repos/Mr-BeanSir/OpenMusic/releases/latest';
 
-/** 按源下标给出各自的响应；给 undefined 表示该源连不上 */
+function toGitHubRelease(data: Record<string, unknown>): unknown {
+    const version = typeof data.version === 'string' ? data.version : '2.0.0';
+    const body =
+        typeof data.body === 'string'
+            ? data.body
+            : [
+                  '## Release Notes',
+                  '### 🐛 Bug Fixes | Bug 修复',
+                  ...(Array.isArray(data.changeLog)
+                      ? data.changeLog
+                            .filter(
+                                (line): line is string =>
+                                    typeof line === 'string',
+                            )
+                            .map(
+                                (line, index) =>
+                                    `- [fix: ${line}](https://github.com/Mr-BeanSir/OpenMusic/pull/${
+                                        index + 1
+                                    })`,
+                            )
+                      : []),
+              ].join('\n');
+    const assets = Array.isArray(data.assets)
+        ? data.assets
+        : Array.isArray(data.download)
+        ? data.download.map((url, index) => ({
+              name: `OpenMusic-${index}.apk`,
+              browser_download_url: url,
+          }))
+        : [];
+    return {
+        tag_name: version.startsWith('v') ? version : `v${version}`,
+        draft: data.draft ?? false,
+        prerelease: data.prerelease ?? false,
+        html_url:
+            data.html_url ??
+            `https://github.com/Mr-BeanSir/OpenMusic/releases/tag/v${version.replace(
+                /^v/u,
+                '',
+            )}`,
+        body,
+        assets,
+    };
+}
+
+/** 使用 GitHub API 响应模拟器，传 undefined 表示请求失败。 */
 function respondEach(dataByIndex: readonly unknown[]): void {
-    mockedGet.mockImplementation((async (url: string) => {
-        const hit = HOSTS.findIndex(host => url.includes(host));
-        const data = dataByIndex[hit];
+    mockedGet.mockImplementation((async () => {
+        const data = dataByIndex[0];
         if (data === undefined) {
             throw new Error('network down');
         }
-        return { data };
+        return { data: toGitHubRelease(data as Record<string, unknown>) };
     }) as unknown as typeof axios.get);
 }
 
-/** 三个源返回同一份清单 */
+/** 返回 GitHub Release 响应 */
 function respondAll(data: unknown): void {
     respondEach([data, data, data]);
 }
@@ -72,7 +117,9 @@ function respondAll(data: unknown): void {
 const validRelease = {
     version: '2.0.0',
     changeLog: ['修了一堆东西'],
-    download: ['https://example.com/app.apk'],
+    download: [
+        'https://github.com/Mr-BeanSir/OpenMusic/releases/download/v2.0.0/OpenMusic.apk',
+    ],
 };
 
 /** 恶意样本：正是要被协议白名单挡住的东西 */
@@ -144,7 +191,7 @@ describe('AppUpdate.check', () => {
         await expect(new AppUpdate().checkIfDue()).resolves.toMatchObject({
             kind: 'available',
         });
-        expect(mockedGet).toHaveBeenCalledTimes(HOSTS.length);
+        expect(mockedGet).toHaveBeenCalledTimes(1);
         expect(mockStorageCells.get('app.lastUpdateCheckAt')).toBe(now);
 
         jest.restoreAllMocks();
@@ -158,7 +205,7 @@ describe('AppUpdate.check', () => {
 
         await update.check();
         await expect(update.checkIfDue()).resolves.toBeUndefined();
-        expect(mockedGet).toHaveBeenCalledTimes(HOSTS.length);
+        expect(mockedGet).toHaveBeenCalledTimes(1);
 
         jest.restoreAllMocks();
     });
@@ -185,7 +232,7 @@ describe('AppUpdate.check', () => {
         await expect(new AppUpdate().checkIfDue()).resolves.toMatchObject({
             kind: 'available',
         });
-        expect(mockedGet).toHaveBeenCalledTimes(HOSTS.length);
+        expect(mockedGet).toHaveBeenCalledTimes(1);
 
         jest.restoreAllMocks();
     });
@@ -219,9 +266,11 @@ describe('AppUpdate.check', () => {
             kind: 'available',
             release: {
                 version: '2.0.0',
-                changeLog: ['修了一堆东西'],
-                changeLogEn: [],
-                downloadUrls: ['https://example.com/app.apk'],
+                changeLog: ['【修复】修了一堆东西'],
+                downloadUrls: [
+                    'https://github.com/Mr-BeanSir/OpenMusic/releases/tag/v2.0.0',
+                    'https://github.com/Mr-BeanSir/OpenMusic/releases/download/v2.0.0/OpenMusic.apk',
+                ],
             },
         });
     });
@@ -233,26 +282,37 @@ describe('AppUpdate.check', () => {
         });
     });
 
-    it('镜像同步有先后：先答的源还是旧版时，仍取其余源里最高的那份', async () => {
-        respondEach([
-            { ...validRelease, version: '1.0.0' },
-            { ...validRelease, version: '3.0.0' },
-            { ...validRelease, version: '2.0.0' },
-        ]);
-        await expect(new AppUpdate().check()).resolves.toMatchObject({
-            kind: 'available',
-            release: { version: '3.0.0' },
-        });
-        expect(mockedGet).toHaveBeenCalledTimes(HOSTS.length);
-    });
-
-    it('并发检查复用同一组镜像请求', async () => {
+    it('直接请求 OpenMusic 的 GitHub latest release', async () => {
         respondAll(validRelease);
         const update = new AppUpdate();
+        await update.check();
+        expect(mockedGet).toHaveBeenCalledWith(
+            LATEST_RELEASE_URL,
+            expect.objectContaining({
+                headers: { Accept: 'application/vnd.github+json' },
+            }),
+        );
+    });
 
-        await Promise.all([update.check(), update.check()]);
+    it('从 Release 正文提取用户分类并忽略开发类条目', async () => {
+        respondAll({
+            ...validRelease,
+            body: [
+                '## Release Notes',
+                '### ✨ Features | 新功能',
+                '- [feat(plugin): 支持远程收藏 (#12)](https://github.com/Mr-BeanSir/OpenMusic/pull/12)',
+                '### 🐛 Bug Fixes | Bug 修复',
+                '- [fix: 修复刷新失败](https://github.com/Mr-BeanSir/OpenMusic/commit/abc)',
+                '### 👷 Build System | 构建',
+                '- [build: update Android toolchain](https://github.com/Mr-BeanSir/OpenMusic/commit/def)',
+            ].join('\n'),
+        });
 
-        expect(mockedGet).toHaveBeenCalledTimes(HOSTS.length);
+        await expect(new AppUpdate().check()).resolves.toMatchObject({
+            release: {
+                changeLog: ['【新增】支持远程收藏', '【修复】修复刷新失败'],
+            },
+        });
     });
 
     it('检查完成后释放在途请求，后续调用重新检查', async () => {
@@ -262,27 +322,20 @@ describe('AppUpdate.check', () => {
         await update.check();
         await update.check();
 
-        expect(mockedGet).toHaveBeenCalledTimes(HOSTS.length * 2);
+        expect(mockedGet).toHaveBeenCalledTimes(2);
     });
 
-    it('部分源连不上时用取得到的那些', async () => {
-        respondEach([undefined, undefined, validRelease]);
-        await expect(new AppUpdate().check()).resolves.toMatchObject({
-            kind: 'available',
-        });
-    });
-
-    it('所有源都取不到时报告失败，而不是谎称已最新', async () => {
+    it('GitHub 不可访问时报告失败，而不是谎称已最新', async () => {
         mockedGet.mockRejectedValue(new Error('network down'));
         await expect(new AppUpdate().check()).resolves.toEqual({
             kind: 'failed',
         });
     });
 
-    it('清单形状不对时视为该源不可用', async () => {
-        respondEach([{ version: '', download: [] }, undefined, validRelease]);
-        await expect(new AppUpdate().check()).resolves.toMatchObject({
-            kind: 'available',
+    it('响应不包含正式版标记或版本 tag 时拒绝', async () => {
+        respondAll({ ...validRelease, prerelease: true });
+        await expect(new AppUpdate().check()).resolves.toEqual({
+            kind: 'failed',
         });
     });
 
@@ -317,20 +370,29 @@ describe('AppUpdate.check', () => {
         it('过滤掉非 https 的地址（含明文 http）', async () => {
             respondAll({
                 ...validRelease,
+                html_url: 'https://example.com/release',
                 download: [
                     SCRIPT_URL,
                     'intent://evil',
                     'http://example.com/plain.apk',
-                    'https://example.com/ok.apk',
+                    'https://github.com/Mr-BeanSir/OpenMusic/releases/download/v2.0.0/ok.apk',
                 ],
             });
             await expect(new AppUpdate().check()).resolves.toMatchObject({
-                release: { downloadUrls: ['https://example.com/ok.apk'] },
+                release: {
+                    downloadUrls: [
+                        'https://github.com/Mr-BeanSir/OpenMusic/releases/download/v2.0.0/ok.apk',
+                    ],
+                },
             });
         });
 
-        it('过滤掉没有主机的畸形地址', async () => {
-            respondAll({ ...validRelease, download: ['https://'] });
+        it('过滤掉 Release 页面和附件中的非 GitHub 地址', async () => {
+            respondAll({
+                ...validRelease,
+                html_url: 'https://example.com/release',
+                download: ['https://example.com/app.apk'],
+            });
             await expect(new AppUpdate().check()).resolves.toEqual({
                 kind: 'failed',
             });
@@ -339,7 +401,8 @@ describe('AppUpdate.check', () => {
         it('过滤掉超长地址', async () => {
             respondAll({
                 ...validRelease,
-                download: [`https://example.com/${'a'.repeat(3000)}`],
+                html_url: 'https://example.com/release',
+                download: [`https://github.com/${'a'.repeat(3000)}.apk`],
             });
             await expect(new AppUpdate().check()).resolves.toEqual({
                 kind: 'failed',
@@ -351,7 +414,8 @@ describe('AppUpdate.check', () => {
                 ...validRelease,
                 download: Array.from(
                     { length: 20 },
-                    (_, i) => `https://example.com/${i}.apk`,
+                    (_, i) =>
+                        `https://github.com/Mr-BeanSir/OpenMusic/releases/download/v2.0.0/${i}.apk`,
                 ),
             });
             const result = await new AppUpdate().check();
@@ -359,7 +423,7 @@ describe('AppUpdate.check', () => {
                 result.kind === 'available'
                     ? result.release.downloadUrls.length
                     : -1,
-            ).toBe(5);
+            ).toBe(6);
         });
     });
 
@@ -370,7 +434,7 @@ describe('AppUpdate.check', () => {
                 changeLog: ['一行', 42, null, '   '],
             });
             await expect(new AppUpdate().check()).resolves.toMatchObject({
-                release: { changeLog: ['一行'] },
+                release: { changeLog: ['【修复】一行'] },
             });
         });
 
@@ -392,28 +456,20 @@ describe('AppUpdate.check', () => {
                 changeLog: ['前\u0000中\u001F后'],
             });
             await expect(new AppUpdate().check()).resolves.toMatchObject({
-                release: { changeLog: ['前中后'] },
+                release: { changeLog: ['【修复】前中后'] },
             });
         });
 
-        it('英文更新说明可选，清洗规则与中文相同，单条上限 400', async () => {
+        it('PR 标题原文用于所有界面，更新说明限制条数和长度', async () => {
             respondAll({
                 ...validRelease,
-                changeLogEn: ['[Fixed] a\u0000b', 42, '  ', 'x'.repeat(1000)],
+                changeLog: ['a\u0000b', '  '],
             });
             const result = await new AppUpdate().check();
             const release =
                 result.kind === 'available' ? result.release : undefined;
-            expect(release?.changeLog).toEqual(['修了一堆东西']);
-            expect(release?.changeLogEn).toEqual([
-                '[Fixed] ab',
-                'x'.repeat(400),
-            ]);
-
-            respondAll({ ...validRelease, changeLogEn: 'not an array' });
-            await expect(new AppUpdate().check()).resolves.toMatchObject({
-                release: { changeLogEn: [] },
-            });
+            expect(release?.changeLog).toEqual(['【修复】ab']);
+            expect(changeLogFor(release!, 'en-US')).toEqual(['【修复】ab']);
         });
     });
 });
@@ -422,8 +478,9 @@ describe('changeLogFor', () => {
     const release = {
         version: '2.0.0',
         changeLog: ['【修复】中文'],
-        changeLogEn: ['[Fixed] English'],
-        downloadUrls: ['https://example.com/app.apk'],
+        downloadUrls: [
+            'https://github.com/Mr-BeanSir/OpenMusic/releases/tag/v2.0.0',
+        ],
     };
 
     it('简体、繁体中文界面显示中文', () => {
@@ -431,11 +488,8 @@ describe('changeLogFor', () => {
         expect(changeLogFor(release, 'zh-TW')).toEqual(['【修复】中文']);
     });
 
-    it('其他语言显示英文，没有英文时回退中文', () => {
-        expect(changeLogFor(release, 'en-US')).toEqual(['[Fixed] English']);
-        expect(changeLogFor({ ...release, changeLogEn: [] }, 'en-US')).toEqual([
-            '【修复】中文',
-        ]);
+    it('所有语言均显示 Release 中的标题原文', () => {
+        expect(changeLogFor(release, 'en-US')).toEqual(['【修复】中文']);
     });
 });
 

@@ -200,6 +200,7 @@ export default function HomeScreen() {
                         type="playlist"
                         item={item.item}
                         onPress={item.onPress}
+                        showPlatformTag={false}
                     />
                 );
             return constrain ? (

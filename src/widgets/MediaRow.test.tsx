@@ -104,3 +104,24 @@ it('歌单：首个空白封面跳过、取下一个有效候选并去空白', (
     expect(cover(renderer)).toBe('https://example.com/c.jpg');
     expect(texts(renderer)).toEqual(['歌单', 'media.songCount{"count":3}']);
 });
+
+it('隐藏平台标签时不在标题或无障碍名称中重复显示平台', () => {
+    const item = dirty<PlaylistItemBase>({
+        platform: 'p',
+        id: '1',
+        title: '歌单',
+    });
+    const renderer = render(
+        <MediaRow
+            type="playlist"
+            item={item}
+            onPress={() => {}}
+            showPlatformTag={false}
+        />,
+    );
+
+    expect(renderer.root.findAllByType('Tag' as never)).toHaveLength(0);
+    expect(
+        renderer.root.findByType('ListItem' as never).props.accessibilityLabel,
+    ).toBe('media.type.playlist，歌单');
+});

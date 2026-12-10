@@ -71,13 +71,8 @@ export function CollectionMusicPane({
         });
     }, []);
     const renderItem = useCallback(
-        ({ item, index }: { item: MusicItem; index: number }) => (
-            <MusicRow
-                item={item}
-                position={index + 1}
-                onPress={playFrom}
-                onMore={openItemOptions}
-            />
+        ({ item }: { item: MusicItem; index: number }) => (
+            <MusicRow item={item} onPress={playFrom} onMore={openItemOptions} />
         ),
         [playFrom, openItemOptions],
     );

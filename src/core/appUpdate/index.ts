@@ -1,13 +1,8 @@
 /**
- * 应用更新检查：向若干镜像源取版本清单，与当前版本比对
+ * 应用更新检查：从 OpenMusic GitHub Releases API 读取最新正式版
  *
- * 清单是**对外契约**（由发布流程写入仓库的 release/version.json），字段名不可改；
- * 内容来自网络、不可信，一律先校验形状与协议再交出去——下载地址会被交给系统打开，
- * 放行非 https 等于把跳转能力让给了清单的写入方，更新说明则限制条数与单条长度。
- *
- * 多源只为绕过网络可达性差异，且**必须把每个源都问一遍**：镜像同步有先后，
- * 先答的那个可能还是旧的（Gitee 同步、jsDelivr 缓存都不与仓库原子一致），
- * 只信第一个会把「已发新版」误报成「已是最新」。故取所有合法清单里版本最高的那份。
+ * tag 是版本号，Release 正文是更新说明，附件和 Release 页面提供下载入口。
+ * 网络响应不可信，校验 GitHub 地址、版本格式和更新文案长度后再交给 UI。
  */
 import axios from 'axios';
 import { compareVersions, validateStrict } from 'compare-versions';
@@ -16,23 +11,19 @@ import { appVersion } from '@/infra/device';
 import { getObject, getOrCreateMMKV, setObject } from '@/infra/storage';
 import { httpHostOf } from '@/utils/url';
 
-/** 一次发布：版本号 + 更新说明（中文 / 英文）+ 下载地址 */
+/** 一次发布：版本号 + 更新说明 + GitHub 下载地址 */
 export interface AppRelease {
     version: string;
     changeLog: readonly string[];
-    /** 英文更新说明；清单没写（旧版发布流程、发版时没写英文）时为空 */
-    changeLogEn: readonly string[];
     downloadUrls: readonly string[];
 }
 
-/** 按界面语言选更新说明：中文界面读 changeLog；其他语言读 changeLogEn，为空时回退中文 */
+/** Release 标题沿用作者原文，所有界面展示同一份更新说明。 */
 export function changeLogFor(
     release: AppRelease,
-    locale: string,
+    _locale: string,
 ): readonly string[] {
-    return locale.startsWith('zh') || release.changeLogEn.length === 0
-        ? release.changeLog
-        : release.changeLogEn;
+    return release.changeLog;
 }
 
 /** 发布脚本给每条加的类型前缀：中文【修复】，英文 [Fixed] */
@@ -74,15 +65,8 @@ const SKIPPED_VERSION_KEY = 'app.skipVersion';
 const LAST_CHECK_AT_KEY = 'app.lastUpdateCheckAt';
 const CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000;
 
-/**
- * 清单镜像，全部问一遍
- * 同一份文件的多个投递渠道，多源只为绕开网络封锁，不是多个发布源
- */
-const RELEASE_MANIFEST_URLS = [
-    'https://gitee.com/maotoumao/MusicFree/raw/master/release/version.json',
-    'https://raw.githubusercontent.com/maotoumao/MusicFree/master/release/version.json',
-    'https://cdn.jsdelivr.net/gh/maotoumao/MusicFree@master/release/version.json',
-] as const;
+const LATEST_RELEASE_URL =
+    'https://api.github.com/repos/Mr-BeanSir/OpenMusic/releases/latest';
 
 /** 单源超时（ms）：连不上就尽快放弃，别让用户对着转圈等三次 TCP 超时 */
 const REQUEST_TIMEOUT_MS = 8000;
@@ -93,11 +77,9 @@ const MAX_VERSION_LENGTH = 64;
 /** 更新说明条数与单条长度上限：对话框里读的东西，不是发行公告全文 */
 const MAX_CHANGELOG_LINES = 30;
 const MAX_CHANGELOG_LINE_LENGTH = 200;
-/** 英文同样内容约为中文两倍长，单条上限与发布脚本一致放宽到 400 */
-const MAX_CHANGELOG_EN_LINE_LENGTH = 400;
 
 /** 下载地址条数与长度上限 */
-const MAX_DOWNLOAD_URLS = 5;
+const MAX_DOWNLOAD_URLS = 6;
 const MAX_URL_LENGTH = 2048;
 
 /** 控制字符（除换行制表）：显示层不需要，混进来只会干扰排版或日志 */
@@ -117,21 +99,56 @@ function sanitizeChangeLog(value: unknown, maxLength: number): string[] {
         .filter(line => line.length > 0);
 }
 
-/**
- * 下载地址白名单：只收 https、必须有主机、长度受限
- * 不接受明文 http——安装包链接被中间人换掉的代价是装上别人的 APK；
- * 主机解析交给 WHATWG（`httpHostOf` 顺带挡掉内嵌凭据的展示问题）
- */
-function isAllowedDownloadUrl(value: unknown): value is string {
+/** Release 页面与安装包链接都必须留在 GitHub。 */
+function isAllowedGitHubUrl(value: unknown): value is string {
     if (typeof value !== 'string' || value.length > MAX_URL_LENGTH) {
         return false;
     }
     const trimmed = value.trim();
-    return trimmed.startsWith('https://') && httpHostOf(trimmed) !== undefined;
+    return (
+        trimmed.startsWith('https://') && httpHostOf(trimmed) === 'github.com'
+    );
+}
+
+const RELEASE_NOTE_TAGS = new Map([
+    ['✨ Features | 新功能', '新增'],
+    ['🐛 Bug Fixes | Bug 修复', '修复'],
+    ['⚡ Performance Improvements | 性能优化', '优化'],
+]);
+
+function releaseNotesFromBody(value: unknown): string[] {
+    if (typeof value !== 'string') {
+        return [];
+    }
+    const lines: string[] = [];
+    let tag: string | undefined;
+    for (const line of value.split(/\r?\n/u)) {
+        const heading = line.match(/^###\s+(.+)$/u);
+        if (heading) {
+            const title = heading[1];
+            tag = title ? RELEASE_NOTE_TAGS.get(title) : undefined;
+            continue;
+        }
+        const item = line.match(
+            /^[-*+]\s+\[([^\]]+)\]\(https:\/\/github\.com\/[^)]+\)\s*$/u,
+        );
+        const itemTitle = item?.[1];
+        const activeTag = tag;
+        if (!activeTag || !itemTitle) {
+            continue;
+        }
+        const title = sanitizeLine(itemTitle)
+            .replace(/\s+\(#\d+\)$/u, '')
+            .replace(/^(?:feat|fix|perf)(?:\([^()]+\))?!?:\s*/iu, '');
+        if (title) {
+            lines.push(`【${activeTag}】${title}`);
+        }
+    }
+    return sanitizeChangeLog(lines, MAX_CHANGELOG_LINE_LENGTH);
 }
 
 /**
- * 校验并规整清单：任何一项不合形状就整体作废
+ * 校验并规整 GitHub Release 响应
  * 版本号走 `validateStrict`——`compareVersions` 对 `999.x`、`^999.0.0` 这类
  * 范围表达式**不抛错反而判为更新**，只靠 try/catch 兜不住虚假更新提示
  */
@@ -140,28 +157,43 @@ function parseRelease(data: unknown): AppRelease | null {
         return null;
     }
     const raw = data as Record<string, unknown>;
-    if (typeof raw.version !== 'string') {
+    if (
+        raw.draft !== false ||
+        raw.prerelease !== false ||
+        typeof raw.tag_name !== 'string'
+    ) {
         return null;
     }
     // 发布方可能写成 v1.2.3；前导 v 是书写习惯，不是版本号的一部分
-    const version = sanitizeLine(raw.version).replace(/^v/i, '');
+    const version = sanitizeLine(raw.tag_name).replace(/^v/i, '');
     if (version.length > MAX_VERSION_LENGTH || !validateStrict(version)) {
         return null;
     }
-    const downloadUrls = (Array.isArray(raw.download) ? raw.download : [])
-        .filter(isAllowedDownloadUrl)
+    const assets = Array.isArray(raw.assets) ? raw.assets : [];
+    const downloadUrls = [
+        raw.html_url,
+        ...assets
+            .filter(
+                (asset): asset is Record<string, unknown> =>
+                    typeof asset === 'object' && asset !== null,
+            )
+            .filter(
+                asset =>
+                    typeof asset.name === 'string' &&
+                    /\.apk$/iu.test(asset.name),
+            )
+            .map(asset => asset.browser_download_url),
+    ]
+        .filter(isAllowedGitHubUrl)
         .map(url => url.trim())
+        .filter((url, index, all) => all.indexOf(url) === index)
         .slice(0, MAX_DOWNLOAD_URLS);
     if (downloadUrls.length === 0) {
         return null;
     }
     return {
         version,
-        changeLog: sanitizeChangeLog(raw.changeLog, MAX_CHANGELOG_LINE_LENGTH),
-        changeLogEn: sanitizeChangeLog(
-            raw.changeLogEn,
-            MAX_CHANGELOG_EN_LINE_LENGTH,
-        ),
+        changeLog: releaseNotesFromBody(raw.body),
         downloadUrls,
     };
 }
@@ -206,24 +238,12 @@ export class AppUpdate implements IAppUpdate {
     }
 
     async #performCheck(): Promise<UpdateCheckResult> {
-        const releases = await Promise.all(
-            RELEASE_MANIFEST_URLS.map(url => this.#fetchRelease(url)),
-        );
-        // 镜像同步有先后，取所有合法清单里版本最高的那份，而不是最先答的那份
-        const newest = releases.reduce<AppRelease | null>(
-            (best, current) =>
-                current !== null &&
-                (best === null ||
-                    compareVersions(current.version, best.version) > 0)
-                    ? current
-                    : best,
-            null,
-        );
-        if (newest === null) {
+        const release = await this.#fetchRelease();
+        if (release === null) {
             return { kind: 'failed' };
         }
-        return compareVersions(newest.version, appVersion) > 0
-            ? { kind: 'available', release: newest }
+        return compareVersions(release.version, appVersion) > 0
+            ? { kind: 'available', release }
             : { kind: 'upToDate' };
     }
 
@@ -256,10 +276,11 @@ export class AppUpdate implements IAppUpdate {
         }
     }
 
-    async #fetchRelease(url: string): Promise<AppRelease | null> {
+    async #fetchRelease(): Promise<AppRelease | null> {
         try {
-            const { data } = await axios.get<unknown>(url, {
+            const { data } = await axios.get<unknown>(LATEST_RELEASE_URL, {
                 timeout: REQUEST_TIMEOUT_MS,
+                headers: { Accept: 'application/vnd.github+json' },
             });
             return parseRelease(data);
         } catch {

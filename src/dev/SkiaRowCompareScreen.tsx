@@ -209,7 +209,7 @@ export default function SkiaRowCompareScreen() {
                             { borderBottomColor: colors.border },
                         ]}
                     >
-                        <MusicRow item={row.item} position={row.position} />
+                        <MusicRow item={row.item} />
                         <Canvas style={{ width, height: SKIA_ROW_HEIGHT }}>
                             <SkiaListItem
                                 width={width}

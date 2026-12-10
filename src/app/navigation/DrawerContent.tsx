@@ -19,6 +19,7 @@ import { SubstrateLayer } from '@/components/layout/SubstrateLayer';
 import { SubstrateScope } from '@/components/layout/SubstrateScope';
 import { Icon } from '@/components/ui/Icon';
 import { Text } from '@/components/ui/Text';
+import { isDownloadSupported } from '@/core/download';
 import {
     borderWidth,
     iconSize,
@@ -42,6 +43,7 @@ import type { NavigationProp } from '@react-navigation/native';
 /** 抽屉能跳到的路由：正式目的地 + 无参 dev 屏，故可统一 navigate(route) */
 type DrawerRoute =
     | 'PluginManager'
+    | 'DownloadManager'
     | 'BackupRestore'
     | 'Appearance'
     | 'Settings'
@@ -251,6 +253,13 @@ export function DrawerContent(props: DrawerContentComponentProps) {
                         label={t('pluginManager.title')}
                         onPress={() => go('PluginManager')}
                     />
+                    {isDownloadSupported ? (
+                        <DrawerRow
+                            icon="download"
+                            label={t('downloadManager.title')}
+                            onPress={() => go('DownloadManager')}
+                        />
+                    ) : null}
                     <DrawerRow
                         icon="settings"
                         label={t('home.drawer.settings')}

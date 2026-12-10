@@ -10,6 +10,7 @@
     "depcruise": "depcruise src",
     "licenses": "node scripts/licenses.mjs",
     "licenses:js": "node scripts/licenses.mjs --skip-android",
+    "release:test": "node --test scripts/generate-release-notes.test.mjs scripts/pr-title.test.mjs scripts/prepare-version.test.mjs",
     "start": "expo start",
     "test": "jest",
     "clean": "react-native clean --include android",

@@ -1,4 +1,4 @@
-# MusicFree 开发规则
+# OpenMusic 开发规则
 
 本文件是 AI 代理（Claude Code、Codex、Copilot 等）与贡献者共用的唯一规则源。`CLAUDE.md`、`.github/copilot-instructions.md` 只指向这里，不另写规则。
 
@@ -72,22 +72,14 @@
 - 动 i18n（加文案、命 key、选 namespace、用 `t()` / `<Trans>`）前先读 `.agents/skills/i18n-conventions/SKILL.md`。
 - 文案要简略，弹窗正文一两句说清后果，不罗列实现细节。三语（zh-CN / zh-TW / en-US）同步。
 
-## Changelog
+## Release Notes
 
-根目录 `changelog.md`，Keep a Changelog + 语义化版本，每个版本先中文小节、后英文小节，两边条目一一对应。英文可选：正式版缺英文时发版只提示，英文界面的更新弹窗回退显示中文。除「开发者」外，各小节的条目都会显示在 App 的更新弹窗里，读者是普通用户，在手机和电脑上逐条扫读。
+Release Notes 按发布区间自动生成，不再维护手工 `changelog.md`。`.github/workflows/pr-title.yml` 根据 PR 标题分类并维护 `type: <type>` 标签；`scripts/generate-release-notes.mjs` 汇总上一个公开 Release 到目标提交之间的合并 PR 和独立提交，并生成 GitHub Release 正文。
 
-- **小节**：中文 `### 新增 / 变更 / 修复 / 移除 / 安全 / 弃用 / 破坏性变更 / 开发者`，英文 `### Added / Changed / Fixed / Removed / Security / Deprecated / Breaking Changes / Developers`。发布脚本按标题区分语言，并给弹窗里的每条加类型前缀：新增 →【新增】、变更 →【优化】、修复 →【修复】，英文为 `[New]` / `[Improved]` / `[Fixed]`；写成别的标题会被漏掉或不带前缀。条目里不要自己写【】。
-- **用户条目**：沿用 0.x 版本更新日志的口吻（`git log -p -- release/version.json` 可以看到全部旧版），像作者本人在说话，朴素口语，一条只说一件事：
-  - 新增：「支持……」「新增……」，要插件配合的在句末注明「（需要插件支持）」。
-  - 变更：「优化了……」「调整……」，写用户能感受到的变化。
-  - 修复：「修复……的问题」，写用户碰到的现象，不写改完以后怎样、怎么修的。
-
-  中文正文不超过 40 字，英文不超过 100 个字符（不含前缀，超了发版会提示）。不写原因分析、实现细节、操作步骤，不写函数名、字段名、文件路径。开头与所在小节前缀相同的词（修复下的「修复（了）」、新增下的「新增（了）」、变更下的「优化（了）」）由发布脚本换成【】前缀，弹窗里不会重复，40 字按换完后的正文算；「了」会一起去掉，所以「新增了解……」这类要写成「新增：了解……」。英文条目不以 Add / Improve / Fix / Remove 开头，直接写功能或问题（前缀已经说明了类型）。issue 号写在句末括号里，发布脚本会从弹窗里去掉。
-  - 好：`- 修复文件名含 # 或 % 的旧下载无法播放的问题（#727）` → 弹窗显示「【修复】文件名含 # 或 % 的旧下载无法播放的问题」
-  - 不好：`- 修复 0.x 下载的歌曲中，文件名含 # 或 % 的歌曲在 1.0.0 中无法播放的问题。现在这些歌曲可以正常播放，同名 .lrc 文件和内嵌歌词也能照常读取。`
-- **开发者条目**：只影响开发者的变更（打包 / 构建链路、CI 与发版流程、Issue 机器人、插件协议、架构迭代、核心依赖大版本迁移）写进「开发者 / Developers」，只出现在 changelog 和 GitHub Release 页，可以写技术细节。其中让用户感知到好处的（更快、更稳、更省电、支持更多系统），再在「变更」写一条用户视角的条目，只写有实测或代码依据的好处，例如「升级底层架构，启动更快」。一个版本只有开发者条目时，弹窗不显示更新内容，发版会提示。日常重构、测试、小的依赖升级不记。
-- **不重复**：同一个 `## [Unreleased]` 周期里，后一次提交改动了前一次已记录的内容（再调整、修复刚引入的问题、改回），就改写原条目、只描述最终结果，不追加新条目；修复未发布改动自己引入的问题不单独记。
-- **写到哪**：顶部 `## [Unreleased]`，条目跟对应改动放在同一个提交；已发布的版本节只读。
+- PR 标题采用 Conventional Commit 类型，允许 `feat`、`fix`、`chore`、`docs`、`style`、`refactor`、`perf`、`test`、`revert`、`build`、`ci`、`config`，可带 scope 和 breaking 标记。
+- App 更新检查直接读取 OpenMusic GitHub Releases API 的最新正式版。`feat`、`fix`、`perf` 条目进入更新弹窗，构建、文档、测试等开发类条目只留在 GitHub Release。
+- Release Notes 沿用 PR 标题或直接提交标题的原文，不会自动翻译。PR 标题语言决定 GitHub Release 和 App 更新弹窗中的条目语言。
+- 版本准备只更新 `package.json` 与 `package-lock.json`，已发布的说明保存在 GitHub Releases。
 
 ## 代码审查
 

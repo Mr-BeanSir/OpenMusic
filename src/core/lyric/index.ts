@@ -5,6 +5,8 @@
  */
 import { withTimeout } from '@/infra/timer';
 import {
+    isLyricUrl,
+    isNonBlankLyric,
     isSameMediaRef,
     normalizeMatchText,
     pickSimilarMusic,
@@ -13,6 +15,7 @@ import {
 import { clampToMaxLength } from '@/utils/text';
 
 import {
+    clearCachedMiss,
     deleteCustomLyric,
     pruneCustomLyricTemps,
     pruneLyricCache,
@@ -134,6 +137,18 @@ function searchMetadataChanged(
     );
 }
 
+/** 歌曲详情异步补回歌词来源时，初次取词可能已先返回空。 */
+function hasNewLyricSource(previous: MusicItem, current: MusicItem): boolean {
+    return (
+        (isLyricUrl(current.lyricsUrl) &&
+            current.lyricsUrl !== previous.lyricsUrl) ||
+        (isLyricUrl(current.lrc) && current.lrc !== previous.lrc) ||
+        (isNonBlankLyric(current.rawLrc) &&
+            current.rawLrc !== previous.rawLrc) ||
+        (current.lyric != null && previous.lyric == null)
+    );
+}
+
 export class Lyric implements ILyric {
     readonly #config: IConfig;
     readonly #player: IPlayer;
@@ -194,6 +209,14 @@ export class Lyric implements ILyric {
         ) {
             const previous = this.#currentRef;
             this.#currentRef = item;
+            if (
+                hasNewLyricSource(previous, item) &&
+                this.#status === 'unavailable' &&
+                this.#mediaMeta.getLyricOverride(item)?.kind !== 'associated'
+            ) {
+                this.#retryWithNewLyricSource(item).catch(() => {});
+                return;
+            }
             if (
                 this.#autoSearchGeneration === this.#generation &&
                 searchMetadataChanged(previous, item)
@@ -300,6 +323,18 @@ export class Lyric implements ILyric {
         // 有时间轴才用当前位置立刻定位当前行（纯文本无当前行概念）
         if (timed) {
             this.#syncLine(this.#player.getProgress().position);
+        }
+        const latest = this.#currentRef;
+        if (
+            this.#status === 'unavailable' &&
+            origin.kind === 'plugin' &&
+            generation === this.#generation &&
+            latest &&
+            isSameMediaRef(item, latest) &&
+            hasNewLyricSource(item, latest) &&
+            this.#mediaMeta.getLyricOverride(latest)?.kind !== 'associated'
+        ) {
+            await this.#retryWithNewLyricSource(latest);
         }
     }
 
@@ -614,6 +649,11 @@ export class Lyric implements ILyric {
         setCurrentLine(NO_ACTIVE_LINE);
         // loading 态由 #loadCurrentLyric 同步发布（它要先读覆盖标记才知道来源）
         await this.#loadCurrentLyric(current, this.#generation).catch(() => {});
+    }
+
+    async #retryWithNewLyricSource(target: MusicItem): Promise<void> {
+        await clearCachedMiss(target);
+        await this.#refetchIfCurrent(target);
     }
 
     subscribeLyricContent(cb: (content: LyricContent) => void): () => void {

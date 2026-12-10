@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -27,6 +27,7 @@ import type { IconName } from '@/components/ui/icons.generated';
 export interface EntryCardItem {
     key: string;
     label: string;
+    subtitle?: string;
     icon: IconName;
     a11yLabel: string;
     onPress: () => void;
@@ -50,12 +51,10 @@ const GRID_BASE = {
 } as const;
 interface EntryCardsProps {
     items: readonly EntryCardItem[];
-    /** 独占一行的通栏卡（如「最近播放」），放在网格上方、与网格同一内容列 */
-    featured?: ReactNode;
 }
 
 /**
- * 首页入口卡网格：可选的通栏卡在上 + 定列数、等宽、hairline 描边的类型卡在下
+ * 首页入口卡网格：定列数、等宽、hairline 描边的入口卡
  *
  * 容器在宽屏下限宽 listContentMaxWidth 并居中，与首页列表行同一条内容列；
  * 矮窗（手机横屏）不限宽——那里高度才短缺，铺满 780dp 后四张卡由 2 × 2 收成一行，
@@ -70,7 +69,7 @@ interface EntryCardsProps {
  * 它们不在本次范围内，别照着它们抄。
  * 定宽而非 flex 撑满：末行孤卡保持与同伴等宽，半行是网格的诚实状态。
  */
-export function EntryCards({ items, featured }: EntryCardsProps) {
+export function EntryCards({ items }: EntryCardsProps) {
     const colors = useColors();
     const { width: windowWidth } = useWindowDimensions();
     const insets = useSafeAreaInsets();
@@ -101,13 +100,17 @@ export function EntryCards({ items, featured }: EntryCardsProps) {
                 );
             }}
         >
-            {featured}
             {items.map(item => (
                 <Pressable
                     key={item.key}
                     onPress={item.onPress}
                     accessibilityRole="button"
                     accessibilityLabel={item.a11yLabel}
+                    accessibilityValue={
+                        item.subtitle !== undefined
+                            ? { text: item.subtitle }
+                            : undefined
+                    }
                     style={({ pressed }) => [
                         styles.card,
                         {
@@ -130,14 +133,25 @@ export function EntryCards({ items, featured }: EntryCardsProps) {
                             color="onPrimarySoft"
                         />
                     </View>
-                    <Text
-                        size="md"
-                        weight="medium"
-                        numberOfLines={1}
-                        style={styles.label}
-                    >
-                        {item.label}
-                    </Text>
+                    <View style={styles.text}>
+                        <Text
+                            size="md"
+                            weight="medium"
+                            numberOfLines={1}
+                            style={styles.label}
+                        >
+                            {item.label}
+                        </Text>
+                        {item.subtitle !== undefined ? (
+                            <Text
+                                size="xs"
+                                color="textSecondary"
+                                numberOfLines={1}
+                            >
+                                {item.subtitle}
+                            </Text>
+                        ) : null}
+                    </View>
                 </Pressable>
             ))}
         </View>
@@ -165,6 +179,11 @@ const styles = StyleSheet.create({
         justifyContent: 'center',
     },
     label: {
+        flexShrink: 1,
+    },
+    text: {
         flex: 1,
+        minWidth: 0,
+        gap: space.xs,
     },
 });

@@ -90,6 +90,30 @@ module.exports = {
 
 同时设置 `supportedSearchType` 为所有动态来源支持类型的并集，供歌词搜索等不展示来源选择器的功能筛选插件。搜索页仍以当前来源的 `supportedTypes` 作为最终类型范围。
 
+支持歌单搜索的来源要在两处声明 `playlist`，并在 `search` 中按收到的类型返回歌单条目：
+
+```js
+module.exports = {
+    platform: 'example',
+    supportedSearchType: ['music', 'playlist'],
+    searchSources: [
+        {
+            id: 'main',
+            name: '主站',
+            supportedTypes: ['music', 'playlist'],
+        },
+    ],
+    async search(query, page, type, sourceId) {
+        if (type === 'playlist') {
+            return { isEnd: true, data: await searchPlaylists(query, page, sourceId) };
+        }
+        return { isEnd: true, data: await searchMusic(query, page, sourceId) };
+    },
+};
+```
+
+动态搜索源也使用相同的 `supportedTypes` 声明，`supportedSearchType` 仍填写所有搜索源支持类型的并集。
+
 旧插件可以继续使用 `supportedSearchType` 声明整插件支持的类型。既没有 `searchSources` 也没有 `getSearchSources()` 的插件按旧规则运行。OpenMusic 不会自动将一个搜索源的结果混入另一个搜索源。
 
 ## 分页
