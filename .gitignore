@@ -32,6 +32,7 @@ local.properties
 *.hprof
 .cxx/
 *.keystore
+*.jks
 !debug.keystore
 keystore.properties
 .kotlin/
@@ -89,4 +90,8 @@ cpp/**/.build-*/
 
 # 项目内部文档与视觉稿（仅本地保留，不上传远端）
 /docs/
+
+# 示例目录保留占位文件，示例源码仅本地使用
+/examples/*
+!/examples/.gitkeep
 
