@@ -1571,6 +1571,13 @@
             "cellularNetworkHint": "關閉時，行動數據下不播放需要聯網的歌曲；本機音樂與已下載的歌不受影響",
             "tryChangeSourceWhenPlayFail": "播放失敗時嘗試更換音源",
             "tryChangeSourceWhenPlayFailHint": "從其他插件尋找相似歌曲",
+            "getMediaSourceTimeout": "單次音源解析逾時",
+            "getMediaSourceTimeoutHint": "等待目前插件回傳播放網址的最長時間",
+            "sourceResolveTimeout": "整次音源解析逾時",
+            "sourceResolveTimeoutHint": "等待本機探測、插件解析與回退流程的最長時間",
+            "nativeResolveTimeout": "原生等待解析逾時",
+            "nativeResolveTimeoutHint": "原生等待應用程式回傳播放網址的最長時間",
+            "timeoutSeconds": "{seconds} 秒",
             "quality": "播放音質"
         },
         "download": {

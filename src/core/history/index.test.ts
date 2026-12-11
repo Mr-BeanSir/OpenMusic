@@ -134,26 +134,26 @@ describe('History 的上限订阅', () => {
     it('盘上的超量记录在 hydrate 时就被裁掉并回写', () => {
         cells.set(HISTORY_KEY, songs(200));
         const config = createConfig(20);
-        new History({ config });
+        const history = new History({ config });
 
         // 只发 atom 不回写的话，盘上会一直留着 200 条
-        expect(getHistory()).toHaveLength(20);
+        expect(history.getHistory()).toHaveLength(20);
         expect(cells.get(HISTORY_KEY)).toHaveLength(20);
 
         // 之后把上限调大再重启，不该把已裁掉的记录放回来
         config.set('basic.maxHistoryLen', 50);
         setHistory([]);
-        new History({ config });
-        expect(getHistory()).toHaveLength(20);
+        const restartedHistory = new History({ config });
+        expect(restartedHistory.getHistory()).toHaveLength(20);
     });
 
     it('盘上记录未超量时 hydrate 不写盘', () => {
         cells.set(HISTORY_KEY, songs(10));
         const config = createConfig(50);
 
-        new History({ config });
+        const history = new History({ config });
 
-        expect(getHistory()).toHaveLength(10);
+        expect(history.getHistory()).toHaveLength(10);
         expect(setObjectSpy).not.toHaveBeenCalled();
     });
 });

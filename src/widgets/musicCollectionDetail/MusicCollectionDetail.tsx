@@ -37,6 +37,7 @@ import {
     collectionSidePaneFor,
     type PanesMeasurement,
 } from './lib/layout';
+import { musicSelectionParamsFor } from './lib/musicSelectionParams';
 
 import type { CollectionMenuAction, MusicCollectionDetailProps } from './types';
 import type { ImmersiveAppBarAction } from '@/components/layout/ImmersiveAppBar';
@@ -149,19 +150,14 @@ export function MusicCollectionDetail({ source }: MusicCollectionDetailProps) {
         });
         navigation.navigate('SearchInList', { ticket });
     }, [musicList, itemOptionsSource, header.title, navigation]);
-    // 多选批量页：本地歌单可拖拽 / 移除，其余源只读（曲目快照经 stash 交付，插件私有字段不进导航参数）
+    // 本地歌单与支持移除曲目的插件歌单可在批量页编辑；其他来源按只读快照打开
     const openMultiSelect = useCallback(() => {
         if (musicList.length === 0) {
             return;
         }
         navigation.navigate(
             'MusicSelection',
-            itemOptionsSource.kind === 'localPlaylist'
-                ? {
-                      kind: 'localPlaylist',
-                      playlistId: itemOptionsSource.playlistId,
-                  }
-                : { kind: 'generic', ticket: stash([...musicList]) },
+            musicSelectionParamsFor(itemOptionsSource, musicList, stash),
         );
     }, [musicList, itemOptionsSource, navigation]);
 
@@ -194,7 +190,7 @@ export function MusicCollectionDetail({ source }: MusicCollectionDetailProps) {
     }, [sort, t]);
 
     // ⋮ 的契约是「本页能做的事的完整清单」：widget 自持的跨源项在前，source 的源特定项在后
-    // 「批量管理」与操作条上的图标是同一入口，此处的重复是清单完整性所必需
+    // 批量管理由 widget 统一提供；overflowActions 只补充来源特定操作
     // 两个动作数组每次渲染现构：t 是稳定的模块函数，放进 useMemo 会在切换语言后留住旧译文
     const menuActions: CollectionMenuAction[] = [
         ...(hasMusic

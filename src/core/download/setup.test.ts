@@ -459,8 +459,9 @@ describe('装配', () => {
     it('构造即订阅「文件已删除」，并把它接到已下载库上', () => {
         mockShelf.set('k-1', { mediaKey: 'k-1', file: { path: '/dl/t.mp3' } });
         // 只构造、不 setup：记录清理与平台有没有下载引擎无关
-        new Download(deps);
+        const download = new Download(deps);
 
+        expect(download).toBeInstanceOf(Download);
         expect(mockFilesDeletedListeners).toHaveLength(1);
         mockFilesDeletedListeners[0]?.(['/dl/t.mp3']);
 

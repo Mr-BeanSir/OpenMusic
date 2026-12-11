@@ -33,7 +33,7 @@ const mockPluginPlaylists: PlaylistItemBase[] = [
 const mockPlugin = {
     platform: 'musicdou',
     hash: 'musicdou-hash',
-    collectionCapabilities: { mine: true },
+    collectionCapabilities: { myPlaylists: true },
     supportedMethods: new Set([
         'getUserPlaylists',
         'addMusicToUserPlaylist',

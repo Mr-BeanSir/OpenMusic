@@ -31,11 +31,9 @@ const SIMILAR_CANDIDATES = 2;
 /** 单次跨插件搜索的超时（毫秒） */
 const SEARCH_TIMEOUT_MS = 8000;
 
-/** 单次 getMediaSource 超时（毫秒） */
-const GETMEDIASOURCE_TIMEOUT_MS = 10000;
-
-/** 一整次解析的总预算（毫秒），须显著小于原生 25s（防插件挂死占住 in-flight） */
-const RESOLVE_BUDGET_MS = 20000;
+/** 超时设置的默认值需与 core/config 的 configDefaults 保持一致。 */
+const DEFAULT_GETMEDIASOURCE_TIMEOUT_MS = 10_000;
+const DEFAULT_RESOLVE_BUDGET_MS = 20_000;
 
 /** 本地文件存在性探测的上限（毫秒）：本地盘应瞬回，超过就当不可用、别拖垮整次解析 */
 const LOCAL_PROBE_TIMEOUT_MS = 1500;
@@ -243,7 +241,10 @@ export class SourceResolver {
         // 原生不按它分桶、也不落盘。memo 不区分 allowSimilarFallback，目前只有播放（允许兜底）一个调用方
         const cacheKey = sourceCacheKey(item, quality);
         // 总预算在任何 I/O 之前起算：本地探测也是 I/O，不能白送它一段不计时的时间
-        const deadline = Date.now() + RESOLVE_BUDGET_MS;
+        const deadline =
+            Date.now() +
+            (this.#config.get('basic.sourceResolveTimeout') ??
+                DEFAULT_RESOLVE_BUDGET_MS);
         // 显式路径优先，其次下载、扫描候选；同路径只探测一次，保留已知音质
         const preferredLocalPath = opts?.preferredLocalPath;
         const anchored = this.#mediaMeta.getLocalFiles(item);
@@ -298,7 +299,7 @@ export class SourceResolver {
         if (!resolved) {
             return { ok: false, reason: 'unavailable' };
         }
-        // 解析最长可跑 20s，期间可能已从 Wi-Fi 切到流量；源还没开播，此时拦仍来得及
+        // 解析最长时间由设置控制；期间可能已从 Wi-Fi 切到流量，开播前再检查一次
         if (await this.#blockedByCellular(item)) {
             return { ok: false, reason: 'cellularBlocked' };
         }
@@ -455,7 +456,11 @@ export class SourceResolver {
             try {
                 const source = await withTimeout(
                     plugin.methods.getMediaSource(item, quality),
-                    Math.min(GETMEDIASOURCE_TIMEOUT_MS, remaining),
+                    Math.min(
+                        this.#config.get('basic.getMediaSourceTimeout') ??
+                            DEFAULT_GETMEDIASOURCE_TIMEOUT_MS,
+                        remaining,
+                    ),
                 );
                 return source ? { kind: 'source', source } : { kind: 'none' };
             } catch (e) {

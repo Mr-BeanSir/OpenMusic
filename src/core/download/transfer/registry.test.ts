@@ -165,10 +165,10 @@ describe('失败原因随记录持久化', () => {
             JSON.stringify({ ...failed, failure: 'somethingBogus' }),
         );
 
-        const record = new DownloadRegistry().get(failed.mediaKey);
+        const loadedRecord = new DownloadRegistry().get(failed.mediaKey);
 
-        expect(record?.state).toBe('failed'); // 整条仍可用，只是原因不认
-        expect(record?.failure).toBeUndefined();
+        expect(loadedRecord?.state).toBe('failed'); // 整条仍可用，只是原因不认
+        expect(loadedRecord?.failure).toBeUndefined();
     });
 });
 

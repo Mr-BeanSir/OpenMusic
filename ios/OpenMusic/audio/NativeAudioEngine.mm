@@ -108,6 +108,10 @@ RCT_EXPORT_MODULE()
                                cacheByKey:cacheByKey.value_or(true)];
 }
 
+- (void)setResolveTimeout:(double)timeoutMs {
+    if (isfinite(timeoutMs)) [[self engine] setResolveTimeoutMs:(NSInteger)timeoutMs];
+}
+
 - (void)setAudio:(JS::NativeAudioEngine::AudioItem &)item
         autoPlay:(BOOL)autoPlay
             next:(JS::NativeAudioEngine::AudioItem &)next

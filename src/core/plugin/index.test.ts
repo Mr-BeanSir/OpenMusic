@@ -321,7 +321,10 @@ describe('网络地址安装：先看内容再决定怎么装', () => {
         const manager = await setupFresh();
         const definition = {
             platform: 'musicdou',
-            collectionCapabilities: { mine: true, favorites: true },
+            collectionCapabilities: {
+                myPlaylists: true,
+                favoritePlaylists: true,
+            },
             searchSources: [
                 {
                     id: 'main',
@@ -335,7 +338,10 @@ describe('网络地址安装：先看内容再决定怎么装', () => {
         await manager.installFromUrl('https://ex/musicdou.js');
 
         expect(manager.getByPlatform('musicdou')).toMatchObject({
-            collectionCapabilities: { mine: true, favorites: true },
+            collectionCapabilities: {
+                myPlaylists: true,
+                favoritePlaylists: true,
+            },
             searchSources: [
                 {
                     id: 'main',
@@ -349,7 +355,10 @@ describe('网络地址安装：先看内容再决定怎么装', () => {
                 registry.get('plugin-meta')!.getString('musicdou.meta')!,
             ),
         ).toMatchObject({
-            collectionCapabilities: { mine: true, favorites: true },
+            collectionCapabilities: {
+                myPlaylists: true,
+                favoritePlaylists: true,
+            },
             searchSources: definition.searchSources,
         });
     });

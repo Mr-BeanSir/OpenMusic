@@ -240,6 +240,8 @@ export interface Spec extends TurboModule {
 
     /** resolver 回填：JS 解析完把结果按 requestId 交回；source=null 视为失败。 */
     provideSource(requestId: number, source: AudioSource | null): void;
+    /** 更新原生等待 JS 回填音源的超时（毫秒）。 */
+    setResolveTimeout(timeoutMs: number): void;
 
     /**
      * 原子设两槽（current + next）；next 必填、可为 null=清空。

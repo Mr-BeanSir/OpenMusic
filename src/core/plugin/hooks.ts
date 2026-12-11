@@ -69,12 +69,8 @@ export function usePluginsWithCollectionCapabilities(): Plugin[] {
         return plugins.filter(
             plugin =>
                 !disabledSet.has(plugin.platform) &&
-                ((plugin.collectionCapabilities?.mine === true &&
-                    plugin.supportedMethods.has('getUserPlaylists')) ||
-                    (plugin.collectionCapabilities?.favorites === true &&
-                        plugin.supportedMethods.has('getFavoritePlaylists')) ||
-                    (plugin.collectionCapabilities?.favoriteMusic === true &&
-                        plugin.supportedMethods.has('getFavoriteMusic'))),
+                (plugin.collectionCapabilities?.myPlaylists === true ||
+                    plugin.collectionCapabilities?.favoritePlaylists === true),
         );
     }, [plugins, disabled]);
 }

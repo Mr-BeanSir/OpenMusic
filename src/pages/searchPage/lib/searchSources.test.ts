@@ -75,5 +75,11 @@ describe('搜索源能力筛选', () => {
             { id: 'songs', name: '歌曲', supportedTypes: ['music'] },
             { id: 'albums', name: '专辑', supportedTypes: ['album'] },
         ]);
+
+        expect(
+            getSearchTypes(source, {
+                supportedTypes: ['music', 'playlist'],
+            }),
+        ).toEqual(['music', 'playlist']);
     });
 });

@@ -33,6 +33,14 @@ const track = (id: string, title: string, streamType?: string) => ({
     streamType,
 });
 
+function AudioProbeButton({ t, on }: { t: string; on: () => void }) {
+    return (
+        <TouchableOpacity style={styles.btn} onPress={on}>
+            <Text style={styles.btnT}>{t}</Text>
+        </TouchableOpacity>
+    );
+}
+
 export default function AudioProbeScreen() {
     const [logs, setLogs] = useState<string[]>([]);
     const [state, setState] = useState('-');
@@ -176,19 +184,13 @@ export default function AudioProbeScreen() {
             }
         };
 
-    const Btn = ({ t, on }: { t: string; on: () => void }) => (
-        <TouchableOpacity style={styles.btn} onPress={on}>
-            <Text style={styles.btnT}>{t}</Text>
-        </TouchableOpacity>
-    );
-
     return (
         <SafeAreaView style={styles.root}>
             <Text style={styles.title}>Audio SDK 冒烟</Text>
             <Text style={styles.stat}>state: {state}</Text>
             <Text style={styles.stat}>progress: {progress}</Text>
             <View style={styles.row}>
-                <Btn
+                <AudioProbeButton
                     t="setAudio(1,→2)"
                     on={call('setAudio', () =>
                         Audio.setAudio(
@@ -198,32 +200,44 @@ export default function AudioProbeScreen() {
                         ),
                     )}
                 />
-                <Btn t="play" on={call('play', () => Audio.play())} />
-                <Btn t="pause" on={call('pause', () => Audio.pause())} />
-                <Btn t="stop" on={call('stop', () => Audio.stop())} />
-                <Btn t="seek→30" on={call('seek', () => Audio.seekTo(30))} />
-                <Btn
+                <AudioProbeButton
+                    t="play"
+                    on={call('play', () => Audio.play())}
+                />
+                <AudioProbeButton
+                    t="pause"
+                    on={call('pause', () => Audio.pause())}
+                />
+                <AudioProbeButton
+                    t="stop"
+                    on={call('stop', () => Audio.stop())}
+                />
+                <AudioProbeButton
+                    t="seek→30"
+                    on={call('seek', () => Audio.seekTo(30))}
+                />
+                <AudioProbeButton
                     t="setNext(3)"
                     on={call('setNext', () =>
                         Audio.setNext(track('song3', 'S3')),
                     )}
                 />
-                <Btn
+                <AudioProbeButton
                     t="setNext(null)"
                     on={call('setNextNull', () => Audio.setNext(null))}
                 />
-                <Btn
+                <AudioProbeButton
                     t="→near end"
                     on={call('seekEnd', async () => {
                         const p = await Audio.getProgress();
                         return Audio.seekTo(Math.max(0, p.duration - 5));
                     })}
                 />
-                <Btn
+                <AudioProbeButton
                     t="getState"
                     on={call('getState', () => Audio.getState())}
                 />
-                <Btn
+                <AudioProbeButton
                     t="getProgress"
                     on={call('getProgress', async () => {
                         const p = await Audio.getProgress();
@@ -232,45 +246,48 @@ export default function AudioProbeScreen() {
                         )}`;
                     })}
                 />
-                <Btn
+                <AudioProbeButton
                     t="setRate1.5"
                     on={call('setRate', () => Audio.setRate(1.5))}
                 />
-                <Btn
+                <AudioProbeButton
                     t="vol .5"
                     on={call('setVolume', () => Audio.setVolume(0.5))}
                 />
-                <Btn t="reset" on={call('reset', () => Audio.reset())} />
-                <Btn
+                <AudioProbeButton
+                    t="reset"
+                    on={call('reset', () => Audio.reset())}
+                />
+                <AudioProbeButton
                     t="meta✓(song1)"
                     on={call('metaOk', () =>
                         Audio.updateMeta(track('song1', 'META-OK')),
                     )}
                 />
-                <Btn
+                <AudioProbeButton
                     t="meta✗(bad)"
                     on={call('metaBad', () =>
                         Audio.updateMeta(track('nope', 'META-BAD')),
                     )}
                 />
-                <Btn
+                <AudioProbeButton
                     t="cacheSize"
                     on={call('cacheSize', async () => {
                         const b = await Audio.getCacheSize();
                         return (b / 1048576).toFixed(2) + 'MB';
                     })}
                 />
-                <Btn
+                <AudioProbeButton
                     t="clearCache"
                     on={call('clearCache', () => Audio.clearCache())}
                 />
-                <Btn
+                <AudioProbeButton
                     t="rmCache(1)"
                     on={call('removeCache', () =>
                         Audio.removeCache(track('song1', 'S1')),
                     )}
                 />
-                <Btn
+                <AudioProbeButton
                     t="eqBands"
                     on={call('eqBands', async () => {
                         const b = await Audio.eqGetBands();
@@ -279,32 +296,32 @@ export default function AudioProbeScreen() {
                             : 'none';
                     })}
                 />
-                <Btn
+                <AudioProbeButton
                     t="eqPresets"
                     on={call('eqPresets', async () => {
                         const p = await Audio.eqGetPresets();
                         return p.join(',') || 'none';
                     })}
                 />
-                <Btn
+                <AudioProbeButton
                     t="eqOn"
                     on={call('eqOn', () => Audio.eqSetEnabled(true))}
                 />
-                <Btn
+                <AudioProbeButton
                     t="eqOff"
                     on={call('eqOff', () => Audio.eqSetEnabled(false))}
                 />
-                <Btn
+                <AudioProbeButton
                     t="eqB0+1500"
                     on={call('eqBand0', () => Audio.eqSetBandGain(0, 1500))}
                 />
-                <Btn
+                <AudioProbeButton
                     t="playHLS"
                     on={call('hls', () =>
                         Audio.setAudio(track('hls1', 'HLS', 'hls'), true, null),
                     )}
                 />
-                <Btn
+                <AudioProbeButton
                     t="playDASH"
                     on={call('dash', () =>
                         Audio.setAudio(
@@ -314,7 +331,7 @@ export default function AudioProbeScreen() {
                         ),
                     )}
                 />
-                <Btn t="clear log" on={() => setLogs([])} />
+                <AudioProbeButton t="clear log" on={() => setLogs([])} />
             </View>
             <ScrollView style={styles.logs}>
                 {logs.map((l, i) => (

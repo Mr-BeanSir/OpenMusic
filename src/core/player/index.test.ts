@@ -10,6 +10,7 @@ jest.mock('@/native/audioEngine', () => ({
         getCacheSize: () => mockGetCacheSize(),
         clearCache: () => mockClearCache(),
         setMixWithOthers: (enabled: boolean) => mockSetMixWithOthers(enabled),
+        setResolveTimeout: jest.fn(),
     },
     isPlaybackActive: () => false,
     PlaybackState: { Idle: 'idle', Playing: 'playing', Paused: 'paused' },

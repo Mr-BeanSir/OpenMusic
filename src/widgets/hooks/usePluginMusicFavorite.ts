@@ -12,8 +12,7 @@ export function usePluginMusicFavorite(item: MusicItem) {
     const plugin = usePlugin(platform);
     const queryClient = useQueryClient();
     const supported =
-        plugin?.collectionCapabilities?.favoriteMusic === true &&
-        plugin.supportedMethods.has('isMusicFavorite') &&
+        plugin?.supportedMethods.has('isMusicFavorite') === true &&
         plugin.supportedMethods.has('setMusicFavorite');
     const queryKey = useMemo(
         () =>

@@ -77,6 +77,8 @@ function createResolver(over: {
     localFiles?: ReturnType<IMediaMeta['getLocalFiles']>;
     /** 相似歌兜底可用的其它插件（给了即打开兜底开关） */
     similarPlugins?: Plugin[];
+    getMediaSourceTimeout?: number;
+    sourceResolveTimeout?: number;
 }) {
     const config = {
         get: (key: string) => {
@@ -85,6 +87,12 @@ function createResolver(over: {
             }
             if (key === 'basic.tryChangeSourceWhenPlayFail') {
                 return over.similarPlugins !== undefined;
+            }
+            if (key === 'basic.getMediaSourceTimeout') {
+                return over.getMediaSourceTimeout ?? 10_000;
+            }
+            if (key === 'basic.sourceResolveTimeout') {
+                return over.sourceResolveTimeout ?? 20_000;
             }
             return undefined;
         },
@@ -717,12 +725,58 @@ describe('音质回退链', () => {
             });
 
             const pending = resolver.resolve(item, 'standard');
-            // 单次 getMediaSource 超时 10s（GETMEDIASOURCE_TIMEOUT_MS）；一档超时后不该再有第二档的 10s
+            // 单次 getMediaSource 默认超时 10s；一档超时后不该再有第二档的 10s
             await jest.advanceTimersByTimeAsync(10_000);
             const outcome = await pending;
 
             expect(outcome).toEqual({ ok: false, reason: 'unavailable' });
             expect(getMediaSource).toHaveBeenCalledTimes(1);
+        } finally {
+            jest.useRealTimers();
+        }
+    });
+
+    it('单次 getMediaSource 超时使用配置值', async () => {
+        jest.useFakeTimers();
+        try {
+            const getMediaSource = jest.fn(() => new Promise(() => {}));
+            const { resolver } = createResolver({
+                plugin: pluginWith(getMediaSource),
+                getMediaSourceTimeout: 30_000,
+                sourceResolveTimeout: 45_000,
+            });
+
+            const pending = resolver.resolve(item, 'standard');
+            await jest.advanceTimersByTimeAsync(29_999);
+            expect(getMediaSource).toHaveBeenCalledTimes(1);
+            await jest.advanceTimersByTimeAsync(1);
+            await expect(pending).resolves.toEqual({
+                ok: false,
+                reason: 'unavailable',
+            });
+        } finally {
+            jest.useRealTimers();
+        }
+    });
+
+    it('整次音源解析预算使用配置值并限制单次请求', async () => {
+        jest.useFakeTimers();
+        try {
+            const getMediaSource = jest.fn(() => new Promise(() => {}));
+            const { resolver } = createResolver({
+                plugin: pluginWith(getMediaSource),
+                getMediaSourceTimeout: 60_000,
+                sourceResolveTimeout: 15_000,
+            });
+
+            const pending = resolver.resolve(item, 'standard');
+            await jest.advanceTimersByTimeAsync(14_999);
+            expect(getMediaSource).toHaveBeenCalledTimes(1);
+            await jest.advanceTimersByTimeAsync(1);
+            await expect(pending).resolves.toEqual({
+                ok: false,
+                reason: 'unavailable',
+            });
         } finally {
             jest.useRealTimers();
         }

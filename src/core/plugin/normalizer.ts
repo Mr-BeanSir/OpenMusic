@@ -269,21 +269,26 @@ export function normalizeSearchTypes(raw: unknown): MediaType[] | undefined {
     return out;
 }
 
-/** 可选歌单能力声明：只保留显式 true 的项目；无有效能力时视为未声明 */
+/** 兼容旧的 mine / favorites 字段，并规范化为歌单列表能力。 */
 export function normalizeCollectionCapabilities(
     raw: unknown,
 ): PluginCollectionCapabilities | undefined {
     if (!isRecord(raw)) {
         return undefined;
     }
+    const myPlaylists =
+        typeof raw.myPlaylists === 'boolean'
+            ? raw.myPlaylists
+            : raw.mine === true;
+    const favoritePlaylists =
+        typeof raw.favoritePlaylists === 'boolean'
+            ? raw.favoritePlaylists
+            : raw.favorites === true;
     const capabilities: PluginCollectionCapabilities = {
-        mine: raw.mine === true || undefined,
-        favorites: raw.favorites === true || undefined,
-        favoriteMusic: raw.favoriteMusic === true || undefined,
+        myPlaylists: myPlaylists || undefined,
+        favoritePlaylists: favoritePlaylists || undefined,
     };
-    return capabilities.mine ||
-        capabilities.favorites ||
-        capabilities.favoriteMusic
+    return capabilities.myPlaylists || capabilities.favoritePlaylists
         ? capabilities
         : undefined;
 }

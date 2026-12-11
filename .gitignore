@@ -88,10 +88,12 @@ cpp/**/.build-*/
 # 本地 git worktree
 .worktrees/
 
-# 项目内部文档与视觉稿（仅本地保留，不上传远端）
-/docs/
+# 项目内部文档与视觉稿（superpowers 工作稿不纳入版本控制）
+/docs/superpowers/
 
-# 示例目录保留占位文件，示例源码仅本地使用
+# 示例目录默认忽略，仅明确发布的示例加入版本控制
 /examples/*
 !/examples/.gitkeep
+!/examples/full-plugin.example.js
+!/examples/musicdou.js
 

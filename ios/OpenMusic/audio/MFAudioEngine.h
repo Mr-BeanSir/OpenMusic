@@ -11,7 +11,7 @@
 //   - 两槽 pull：AVQueuePlayer 持 [curr,next]，slots 为单一真相源；AUTO 到底靠
 //     AVPlayerItemDidPlayToEndTime，next/prev 走 JS（onRemote）。
 //   - 惰性解析：所有槽 = 自定义 scheme openmusic://resolve/<cacheKey> 的 AVURLAsset + resource loader；
-//     loader 首次数据请求才 emit onResolveSource、等 provideSource（25s 超时），URL 始终新鲜。
+//     loader 首次数据请求才 emit onResolveSource、等 provideSource（可配置超时），URL 始终新鲜。
 //   - progressive：loader 自抓 range 字节（headers 自管）+ MFMediaCache cache-first 落盘。
 //   - hls：loader 解析后 302 重定向真清单，交 AVPlayer 原生 HLS（不缓存；请求头只随重定向的清单请求带出）。
 //   - 本地文件（file://）：loader 按请求偏移直接读文件，不经网络与字节缓存。
@@ -116,6 +116,7 @@ typedef void (^MFResolveCompletion)(NSString *_Nullable url,
 - (void)rateWithCompletion:(void (^)(double rate))completion;
 - (void)setVolume:(double)volume;
 - (void)setMixWithOthers:(BOOL)enabled;
+- (void)setResolveTimeoutMs:(NSInteger)timeoutMs;
 - (void)progress:(void (^)(double position, double duration, double buffered))completion;
 - (void)stateWithCompletion:(void (^)(NSString *state))completion;
 /// 当前播放意图（停止态为 NO），与先前命令同序在主线程读取
@@ -129,7 +130,7 @@ typedef void (^MFResolveCompletion)(NSString *_Nullable url,
 
 #pragma mark - 惰性解析编排（供 MFResourceLoader 回调）
 
-/// loader 需要某 cacheKey 的真实源时调用：引擎 emit onResolveSource + 25s 超时，
+/// loader 需要某 cacheKey 的真实源时调用：引擎 emit onResolveSource + 可配置超时，
 /// 结果经 provideSource 回填后调 completion（url=nil 视为失败/取消）
 - (void)resolveCacheKey:(NSString *)cacheKey completion:(MFResolveCompletion)completion;
 

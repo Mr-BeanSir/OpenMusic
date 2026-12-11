@@ -233,6 +233,8 @@ export const audioEngine = {
     getPlayWhenReady: (): Promise<boolean> => Native.getPlayWhenReady(),
     updateMeta: (item: AudioItem): Promise<void> => Native.updateMeta(item),
     reset: (): Promise<void> => Native.reset(),
+    setResolveTimeout: (timeoutMs: number): void =>
+        Native.setResolveTimeout(timeoutMs),
 
     setCustomNotificationButtons: (buttons: CustomNotificationButtons): void =>
         Native.setCustomNotificationButtons(buttons),
@@ -307,7 +309,7 @@ export const audioEngine = {
     /**
      * pull 模型关键助手：把 core 注入的「item → source」异步 resolver 编织进
      * onResolveSource ↔ provideSource（封装掉 requestId，core 不碰裸 id）。
-     * resolver 抛错或返回 null 一律回填 null（原生归 E_RESOLVE）；原生侧有 25s 超时兜底，迟到的回填命中已移除的 pending 即 no-op
+     * resolver 抛错或返回 null 一律回填 null（原生归 E_RESOLVE）；原生侧有可配置超时兜底，迟到的回填命中已移除的 pending 即 no-op
      */
     setSourceResolver: (
         resolve: (item: AudioItem) => Promise<AudioSource | null>,

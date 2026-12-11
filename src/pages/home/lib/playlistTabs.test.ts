@@ -18,27 +18,36 @@ function plugin(
 }
 
 describe('首页插件歌单标签', () => {
-    it('把自有歌单和单曲“我喜欢”放在“我的”标签', () => {
+    it('声明 myPlaylists 后显示“我的”标签，不依赖列表方法是否存在', () => {
         expect(
-            getPluginPlaylistTabs(
-                plugin({ mine: true, favoriteMusic: true }, [
-                    'getUserPlaylists',
-                    'getFavoriteMusic',
-                ]),
-            ),
+            getPluginPlaylistTabs(plugin({ myPlaylists: true }, [])),
         ).toEqual(['local']);
     });
 
-    it('只有支持读取收藏歌单时才显示“收藏”标签', () => {
+    it('声明 favoritePlaylists 后显示“收藏”标签，不依赖列表方法是否存在', () => {
         expect(
-            getPluginPlaylistTabs(
-                plugin({ favorites: true }, ['getFavoritePlaylists']),
-            ),
+            getPluginPlaylistTabs(plugin({ favoritePlaylists: true }, [])),
         ).toEqual(['starred']);
+    });
+
+    it('没有列表声明时不因实现收藏操作方法而显示平台标签', () => {
         expect(
             getPluginPlaylistTabs(
-                plugin({ favorites: true }, ['getFavoriteMusic']),
+                plugin(undefined, [
+                    'getUserPlaylists',
+                    'getFavoritePlaylists',
+                    'getFavoriteMusic',
+                    'setPlaylistFavorite',
+                ]),
             ),
         ).toEqual([]);
+    });
+
+    it('声明任意一个列表能力即显示对应的平台标签', () => {
+        expect(
+            getPluginPlaylistTabs(
+                plugin({ myPlaylists: true, favoritePlaylists: true }, []),
+            ),
+        ).toEqual(['local', 'starred']);
     });
 });

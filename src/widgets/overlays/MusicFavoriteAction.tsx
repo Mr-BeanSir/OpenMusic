@@ -17,8 +17,7 @@ export function MusicFavoriteAction({ item }: { item: MusicItem }) {
     const remoteFavorite = usePluginMusicFavorite(item);
     const setRemoteFavorite = remoteFavorite.setFavorite;
     const useRemote =
-        plugin?.collectionCapabilities?.favoriteMusic === true &&
-        plugin.supportedMethods.has('isMusicFavorite') &&
+        plugin?.supportedMethods.has('isMusicFavorite') === true &&
         plugin.supportedMethods.has('setMusicFavorite');
     const isFavorited = useRemote ? remoteFavorite.isFavorite : localFavorite;
     const toggle = useCallback(() => {

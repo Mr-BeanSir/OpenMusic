@@ -201,8 +201,9 @@ describe('主题存储版本', () => {
     it('使用冻结的 MMKV store id 与版本，空 store 直接标记当前版本', () => {
         expect(mockGetOrCreateMMKV).toHaveBeenCalledWith('App.theme');
 
-        new Theme({ errorLog });
+        const theme = new Theme({ errorLog });
 
+        expect(theme).toBeInstanceOf(Theme);
         expect(mockSetStoreVersion).toHaveBeenCalledWith(mockThemeStore, 2);
         expect(mockSetObject).not.toHaveBeenCalled();
     });

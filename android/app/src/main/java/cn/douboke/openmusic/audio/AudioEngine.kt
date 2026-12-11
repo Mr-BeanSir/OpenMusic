@@ -213,6 +213,7 @@ object AudioEngine {
     private var httpFactory: DataSource.Factory? = null
     @Volatile private var simpleCache: SimpleCache? = null
     @Volatile private var cacheEnabled = false
+    @Volatile private var resolveTimeoutMs = 25_000L
     private val cacheExecutor: ExecutorService = Executors.newSingleThreadExecutor()
     private var cacheDatabaseProvider: StandaloneDatabaseProvider? = null
     private var legacyCachePurgeScheduled = false
@@ -693,6 +694,10 @@ object AudioEngine {
     fun setMixWithOthers(enabled: Boolean) = runOnMain {
         val currentPlayer = player ?: return@runOnMain
         currentPlayer.setAudioAttributes(currentPlayer.audioAttributes, !enabled)
+    }
+
+    fun setResolveTimeout(timeoutMs: Long) {
+        resolveTimeoutMs = timeoutMs.coerceIn(1_000L, 60_000L)
     }
 
     fun reset() = runOnMain {
@@ -1299,7 +1304,7 @@ object AudioEngine {
         }
         try {
             callback.onResolveSource(requestId, item)
-            if (!handle.latch.await(RESOLVE_TIMEOUT_MS, TimeUnit.MILLISECONDS)) {
+            if (!handle.latch.await(resolveTimeoutMs, TimeUnit.MILLISECONDS)) {
                 throw ResolveException("resolve timeout: $cacheKey", item)
             }
         } catch (e: InterruptedException) {
@@ -1415,7 +1420,6 @@ object AudioEngine {
     private const val DEFAULT_PROGRESS_MS = 500L
     private const val MIN_PROGRESS_MS = 100L
     private const val PROGRESS_TAIL_MS = 1000L
-    private const val RESOLVE_TIMEOUT_MS = 25_000L
     /** 播放字节缓存目录（cacheDir 下）；改名即让旧缓存整体失效，旧名记进 LEGACY_AUDIO_CACHE_DIR 以便清理 */
     private const val AUDIO_CACHE_DIR = "audio-v2"
     private const val LEGACY_AUDIO_CACHE_DIR = "audio"

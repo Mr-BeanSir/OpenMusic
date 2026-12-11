@@ -1705,6 +1705,13 @@
             "cellularNetworkHint": "When off, songs that need a network connection won’t play on mobile data; local and downloaded songs are unaffected",
             "tryChangeSourceWhenPlayFail": "Try another source when playback fails",
             "tryChangeSourceWhenPlayFailHint": "Looks for a similar song from other plugins",
+            "getMediaSourceTimeout": "Single source resolution timeout",
+            "getMediaSourceTimeoutHint": "Maximum time to wait for the selected plugin to return a playback URL",
+            "sourceResolveTimeout": "Overall source resolution timeout",
+            "sourceResolveTimeoutHint": "Maximum time for local checks, plugin resolution, and fallback attempts",
+            "nativeResolveTimeout": "Native resolution wait timeout",
+            "nativeResolveTimeoutHint": "Maximum time for the native player to wait for a playback URL",
+            "timeoutSeconds": "{seconds} seconds",
             "quality": "Playback quality"
         },
         "download": {

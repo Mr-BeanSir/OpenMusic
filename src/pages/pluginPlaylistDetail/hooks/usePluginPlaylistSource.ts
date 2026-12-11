@@ -69,8 +69,7 @@ export function usePluginPlaylistSource(
     const isStarred = useIsPlaylistStarred(ref);
     const [isStarPending, setIsStarPending] = useState(false);
     const pluginStarSupported =
-        plugin?.collectionCapabilities?.favorites === true &&
-        plugin.supportedMethods.has('isPlaylistFavorite') &&
+        plugin?.supportedMethods.has('isPlaylistFavorite') === true &&
         plugin.supportedMethods.has('setPlaylistFavorite');
     const starQueryKey = useMemo(
         () =>
@@ -264,33 +263,15 @@ export function usePluginPlaylistSource(
                   loadMore,
               }
             : undefined,
-        star: item
-            ? {
-                  isStarred: displayedStarred,
-                  isPending: isStarPending,
-                  onToggle: toggleStar,
-              }
-            : undefined,
+        star:
+            item && meta?.isOwner !== true
+                ? {
+                      isStarred: displayedStarred,
+                      isPending: isStarPending,
+                      onToggle: toggleStar,
+                  }
+                : undefined,
         overflowActions: [
-            ...(canLoad &&
-            meta &&
-            plugin.supportedMethods.has('removeMusicFromUserPlaylist')
-                ? [
-                      {
-                          label: t('musicCollectionDetail.batchManage'),
-                          icon: 'list-checks' as const,
-                          onPress: () =>
-                              navigation.navigate('MusicSelection', {
-                                  kind: 'pluginPlaylist',
-                                  platform: plugin.platform,
-                                  ticket: stash({
-                                      playlist: meta,
-                                      musicList: [...musicList],
-                                  }),
-                              }),
-                      },
-                  ]
-                : []),
             ...(meta &&
             (plugin?.supportedMethods.has('updateUserPlaylist') ||
                 plugin?.supportedMethods.has('deleteUserPlaylist'))

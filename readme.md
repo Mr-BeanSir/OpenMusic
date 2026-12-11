@@ -77,6 +77,7 @@
 </tr>
 </table>
 </div>
+
 ## 从源码构建
 
 需要 Node.js 22（≥ 22.22.1）、JDK 17、Android SDK（版本见 `android/build.gradle`）。

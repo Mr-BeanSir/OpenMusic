@@ -53,8 +53,7 @@ async function buildButtons(): Promise<CustomNotificationButtons> {
     if (current) {
         const plugin = pluginManager.getByPlatform(current.platform);
         const remoteFavorite =
-            plugin?.collectionCapabilities?.favoriteMusic === true &&
-            plugin.supportedMethods.has('isMusicFavorite') &&
+            plugin?.supportedMethods.has('isMusicFavorite') === true &&
             plugin.supportedMethods.has('setMusicFavorite');
         const favorited = remoteFavorite
             ? await plugin.methods.isMusicFavorite(current).catch(() => false)
@@ -91,8 +90,7 @@ function handleButton(button: CustomNotificationButtonId): void {
         }
         const plugin = pluginManager.getByPlatform(current.platform);
         if (
-            plugin?.collectionCapabilities?.favoriteMusic === true &&
-            plugin.supportedMethods.has('isMusicFavorite') &&
+            plugin?.supportedMethods.has('isMusicFavorite') === true &&
             plugin.supportedMethods.has('setMusicFavorite')
         ) {
             plugin.methods

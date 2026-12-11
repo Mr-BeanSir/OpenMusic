@@ -72,11 +72,16 @@ export interface PluginSearchSource {
     name: string;
     supportedTypes: MediaType[];
 }
-/** 插件可管理的个人歌单内容 */
+/** 插件可提供的账号歌单与收藏能力 */
 export interface PluginCollectionCapabilities {
+    /** 获取当前账号自己创建的歌单 */
+    myPlaylists?: boolean;
+    /** 获取当前账号收藏的远程歌单列表 */
+    favoritePlaylists?: boolean;
+    /** @deprecated 用 myPlaylists */
     mine?: boolean;
+    /** @deprecated 用 favoritePlaylists */
     favorites?: boolean;
-    favoriteMusic?: boolean;
 }
 export interface CreateUserPlaylistInput {
     title: string;

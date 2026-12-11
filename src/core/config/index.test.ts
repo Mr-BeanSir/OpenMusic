@@ -223,6 +223,18 @@ describe('配置值域校验', () => {
                 ['low', 'standard', 'high', 'super'],
             ],
             ['basic.clickMusicInSearch', ['playMusic', 'playMusicAndReplace']],
+            [
+                'basic.getMediaSourceTimeout',
+                [10_000, 15_000, 20_000, 25_000, 30_000, 45_000, 60_000],
+            ],
+            [
+                'basic.sourceResolveTimeout',
+                [10_000, 15_000, 20_000, 25_000, 30_000, 45_000, 60_000],
+            ],
+            [
+                'basic.nativeResolveTimeout',
+                [10_000, 15_000, 20_000, 25_000, 30_000, 45_000, 60_000],
+            ],
             ['musicDetail.defaultView', ['cover', 'lyric']],
             [
                 'playlist.defaultMusicSortMode',

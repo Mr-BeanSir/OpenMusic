@@ -51,7 +51,7 @@ function AddToPlaylistPanelView({
         () =>
             installedPlugins.filter(
                 plugin =>
-                    plugin.collectionCapabilities?.mine === true &&
+                    plugin.collectionCapabilities?.myPlaylists === true &&
                     plugin.supportedMethods.has('getUserPlaylists') &&
                     plugin.supportedMethods.has('addMusicToUserPlaylist'),
             ),

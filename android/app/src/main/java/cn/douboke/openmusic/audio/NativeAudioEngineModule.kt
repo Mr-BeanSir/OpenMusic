@@ -57,6 +57,10 @@ class NativeAudioEngineModule(private val reactContext: ReactApplicationContext)
         }
     }
 
+    override fun setResolveTimeout(timeoutMs: Double) {
+        if (timeoutMs.isFinite()) AudioEngine.setResolveTimeout(timeoutMs.toLong())
+    }
+
     override fun setAudio(
         item: ReadableMap,
         autoPlay: Boolean,

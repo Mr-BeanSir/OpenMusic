@@ -130,6 +130,29 @@ describe('normalizeMediaItem 归一化', () => {
 });
 
 describe('歌单插件方法归一化', () => {
+    it('歌单详情保留 isOwner 字段并盖章 platform', () => {
+        expect(
+            methodNormalizers.getPlaylistInfo.normalizeResult?.(
+                {
+                    playlistItem: {
+                        id: 'owned',
+                        title: 'Owned playlist',
+                        isOwner: true,
+                    },
+                    musicList: [],
+                    isEnd: true,
+                },
+                'musicdou',
+            ),
+        ).toMatchObject({
+            playlistItem: {
+                id: 'owned',
+                platform: 'musicdou',
+                isOwner: true,
+            },
+        });
+    });
+
     it('动态搜索源会归一化无效项并默认返回空列表', () => {
         expect(
             methodNormalizers.getSearchSources.normalizeResult?.(
@@ -245,20 +268,45 @@ describe('歌单插件方法归一化', () => {
 });
 
 describe('插件歌单和搜索能力声明归一化', () => {
-    it('只保留显式开启的歌单能力', () => {
+    it('规范化歌单列表能力，并将旧 mine / favorites 映射到新字段', () => {
         expect(
             normalizeCollectionCapabilities({
                 mine: true,
-                favorites: false,
+                favorites: true,
                 favoriteMusic: true,
             }),
         ).toEqual({
-            mine: true,
-            favorites: undefined,
-            favoriteMusic: true,
+            myPlaylists: true,
+            favoritePlaylists: true,
         });
         expect(
+            normalizeCollectionCapabilities({ mine: true, favorites: false }),
+        ).toEqual({
+            myPlaylists: true,
+            favoritePlaylists: undefined,
+        });
+
+        expect(
+            normalizeCollectionCapabilities({
+                myPlaylists: true,
+                favoritePlaylists: true,
+                favoritePlaylist: false,
+                favoriteMusic: true,
+                favorites: true,
+            }),
+        ).toEqual({
+            myPlaylists: true,
+            favoritePlaylists: true,
+        });
+
+        expect(
             normalizeCollectionCapabilities({ favorites: 1 }),
+        ).toBeUndefined();
+        expect(
+            normalizeCollectionCapabilities({
+                favoritePlaylist: true,
+                favoriteMusic: true,
+            }),
         ).toBeUndefined();
     });
 

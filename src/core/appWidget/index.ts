@@ -169,8 +169,7 @@ export class AppWidget implements IAppWidget {
         // 失败不提示：小部件上没有承载错误的位置，收藏态推送会让按钮回到真实状态
         const plugin = this.#pluginManager.getByPlatform(current.platform);
         if (
-            plugin?.collectionCapabilities?.favoriteMusic &&
-            plugin.supportedMethods.has('isMusicFavorite') &&
+            plugin?.supportedMethods.has('isMusicFavorite') === true &&
             plugin.supportedMethods.has('setMusicFavorite')
         ) {
             plugin.methods
@@ -195,8 +194,7 @@ export class AppWidget implements IAppWidget {
         }
         const plugin = this.#pluginManager.getByPlatform(item.platform);
         const pluginFavorite =
-            plugin?.collectionCapabilities?.favoriteMusic === true &&
-            plugin.supportedMethods.has('isMusicFavorite') &&
+            plugin?.supportedMethods.has('isMusicFavorite') === true &&
             plugin.supportedMethods.has('setMusicFavorite');
         if (!pluginFavorite) {
             this.#publishFavorite(item, this.#playlist.isFavorite(item));

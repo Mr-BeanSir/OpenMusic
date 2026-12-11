@@ -150,6 +150,16 @@ export class Player implements IPlayer {
 
     async #runSetup(): Promise<void> {
         const maxCacheBytes = this.#config.get('basic.maxCacheSize');
+        const syncNativeResolveTimeout = () => {
+            audioEngine.setResolveTimeout(
+                this.#config.get('basic.nativeResolveTimeout') ?? 25_000,
+            );
+        };
+        syncNativeResolveTimeout();
+        this.#config.subscribe(
+            ['basic.nativeResolveTimeout'],
+            syncNativeResolveTimeout,
+        );
         this.#config.subscribe(['basic.notInterrupt'], () => {
             audioEngine.setMixWithOthers(
                 this.#config.get('basic.notInterrupt') ?? false,

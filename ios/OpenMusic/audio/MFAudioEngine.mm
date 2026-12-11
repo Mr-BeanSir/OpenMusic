@@ -37,7 +37,7 @@
 #pragma mark - 常量
 
 static NSString *const kMFEngineVersion = @"OpenMusicAudio/1.0.0";
-static const double kMFResolveTimeoutSec = 25.0;
+static const NSInteger kMFDefaultResolveTimeoutMs = 25000;
 static const double kMFDefaultProgressMs = 500.0;
 static const double kMFMinProgressMs = 100.0;
 
@@ -83,6 +83,7 @@ static const void *kMFReportedAsCurrentKey = &kMFReportedAsCurrentKey;  // 该�
 // 惰性解析在途表：requestId → MFPendingResolve
 @property(nonatomic, strong) NSMutableDictionary<NSNumber *, MFPendingResolve *> *pending;
 @property(nonatomic, assign) NSInteger requestSeq;
+@property(atomic, assign) NSInteger resolveTimeoutMs;
 
 @property(atomic, assign) BOOL cacheEnabled;  // 跨线程：setup(主) 写 / loader 队列读 → atomic
 @property(nonatomic, strong, nullable) MFMediaCache *cache;
@@ -113,6 +114,7 @@ static const void *kMFReportedAsCurrentKey = &kMFReportedAsCurrentKey;  // 该�
         _desiredRate = 1.0;
         _observedItems = [NSMutableSet set];
         _requestSeq = 0;
+        _resolveTimeoutMs = kMFDefaultResolveTimeoutMs;
         _startedSlotId = INT64_MIN;
     }
     return self;
@@ -391,6 +393,10 @@ static const void *kMFReportedAsCurrentKey = &kMFReportedAsCurrentKey;  // 该�
     }];
 }
 
+- (void)setResolveTimeoutMs:(NSInteger)timeoutMs {
+    self.resolveTimeoutMs = MAX(1000, MIN(60000, timeoutMs));
+}
+
 - (void)progress:(void (^)(double, double, double))completion {
     [self runOnMain:^{
         AVPlayerItem *it = self.player.currentItem;
@@ -471,8 +477,9 @@ static const void *kMFReportedAsCurrentKey = &kMFReportedAsCurrentKey;  // 该�
         self.pending[@(requestId)] = p;
         [self.listener onResolveSourceRequestId:requestId item:item];
 
-        // 25s 超时兜底
-        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(kMFResolveTimeoutSec * NSEC_PER_SEC)),
+        // 原生等待 JS 回填超时兜底
+        NSInteger timeoutMs = self.resolveTimeoutMs;
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(timeoutMs * NSEC_PER_MSEC)),
                        dispatch_get_main_queue(), ^{
             MFPendingResolve *pend = self.pending[@(requestId)];
             if (pend) {

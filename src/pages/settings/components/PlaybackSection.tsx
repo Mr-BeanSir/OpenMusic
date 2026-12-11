@@ -17,6 +17,14 @@ const QUALITY_ORDER: readonly QualityKey[] = [
     'high',
     'super',
 ];
+const RESOLVE_TIMEOUT_SECONDS = [10, 15, 20, 25, 30, 45, 60] as const;
+
+function resolveTimeoutOptions(t: ReturnType<typeof useT>) {
+    return RESOLVE_TIMEOUT_SECONDS.map(seconds => ({
+        value: seconds * 1000,
+        label: t('settings.playback.timeoutSeconds', { seconds }),
+    }));
+}
 
 /**
  * 播放分区：联网与续播行为、失败处置、音质与回退，末尾挂音效入口
@@ -70,6 +78,24 @@ export function PlaybackSection() {
                 description={t(
                     'settings.playback.tryChangeSourceWhenPlayFailHint',
                 )}
+            />
+            <ChoiceRow
+                configKey="basic.getMediaSourceTimeout"
+                label={t('settings.playback.getMediaSourceTimeout')}
+                description={t('settings.playback.getMediaSourceTimeoutHint')}
+                options={resolveTimeoutOptions(t)}
+            />
+            <ChoiceRow
+                configKey="basic.sourceResolveTimeout"
+                label={t('settings.playback.sourceResolveTimeout')}
+                description={t('settings.playback.sourceResolveTimeoutHint')}
+                options={resolveTimeoutOptions(t)}
+            />
+            <ChoiceRow
+                configKey="basic.nativeResolveTimeout"
+                label={t('settings.playback.nativeResolveTimeout')}
+                description={t('settings.playback.nativeResolveTimeoutHint')}
+                options={resolveTimeoutOptions(t)}
             />
             <ChoiceRow
                 configKey="basic.defaultPlayQuality"

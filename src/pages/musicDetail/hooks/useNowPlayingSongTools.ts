@@ -58,8 +58,7 @@ export function useNowPlayingSongTools(): NowPlayingSongTools {
         currentMusic ?? (NO_REF as MusicItem),
     );
     const remoteFavoriteSupported =
-        plugin?.collectionCapabilities?.favoriteMusic === true &&
-        plugin.supportedMethods.has('isMusicFavorite') &&
+        plugin?.supportedMethods.has('isMusicFavorite') === true &&
         plugin.supportedMethods.has('setMusicFavorite');
     const isFavorited = remoteFavoriteSupported
         ? remoteFavorite.isFavorite

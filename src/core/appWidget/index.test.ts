@@ -210,7 +210,7 @@ describe('AppWidget 收藏态推送', () => {
         expect(native.setFavorite).toHaveBeenLastCalledWith('p', 'b', false);
     });
 
-    it('插件声明单曲收藏时推送插件状态并通过 setFavorite 写入目标状态', async () => {
+    it('插件实现单曲收藏方法时推送插件状态并通过 setFavorite 写入目标状态', async () => {
         let favorite = false;
         const isMusicFavorite = jest.fn(async () => favorite);
         const setMusicFavorite = jest.fn(
@@ -219,7 +219,6 @@ describe('AppWidget 收藏态推送', () => {
             },
         );
         const plugin = {
-            collectionCapabilities: { favoriteMusic: true },
             supportedMethods: new Set(['isMusicFavorite', 'setMusicFavorite']),
             methods: { isMusicFavorite, setMusicFavorite },
         } as unknown as Plugin;

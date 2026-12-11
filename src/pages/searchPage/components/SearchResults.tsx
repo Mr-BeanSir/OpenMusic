@@ -139,6 +139,7 @@ export const SearchResults = memo(function SearchResultsView({
                         <MediaRow
                             type="playlist"
                             item={item as PlaylistItemBase}
+                            showPlatformTag={false}
                             onPress={() =>
                                 openPlaylist(item as PlaylistItemBase)
                             }

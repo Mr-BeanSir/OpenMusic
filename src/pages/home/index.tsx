@@ -159,8 +159,7 @@ export default function HomeScreen() {
     } else {
         if (
             selectedTab === 'local' &&
-            selectedPlugin?.collectionCapabilities?.favoriteMusic &&
-            selectedPlugin.supportedMethods.has('getFavoriteMusic')
+            selectedPlugin?.supportedMethods.has('getFavoriteMusic') === true
         ) {
             const favoriteSongsPlaylist: PlaylistItemBase = {
                 platform: selectedPlugin.platform,

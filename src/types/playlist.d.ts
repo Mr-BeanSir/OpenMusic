@@ -13,6 +13,8 @@ export interface PlaylistItemBase extends MediaBase {
     coverImg?: string;
     description?: string;
     worksNum?: number;
+    /** 当前登录账号是否拥有该歌单 */
+    isOwner?: boolean;
     /** 播放次数（桌面版超集字段） */
     playCount?: number;
     /** 创建时间戳（桌面版超集字段） */
