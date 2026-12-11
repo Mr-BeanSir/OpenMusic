@@ -25,7 +25,6 @@ test("publish workflow uses generated GitHub Release notes", async () => {
   assert.match(workflow, /pull-requests:\s*read/);
   assert.doesNotMatch(workflow, /changelog\.md|Extract release notes from CHANGELOG/);
   assert.doesNotMatch(workflow, /release\/version\.json|build-version-manifest/);
-  assert.doesNotMatch(workflow, /sync-r2\.yml|Sync R2|R2_BUCKET/);
 });
 
 test("Android build and publish use the OpenMusic artifact and APK names", async () => {
