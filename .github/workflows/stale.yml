@@ -17,7 +17,7 @@ jobs:
     if: github.event_name == 'schedule' || (github.actor == github.repository_owner && github.triggering_actor == github.repository_owner)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/stale@v10
+      - uses: actions/stale@v11
         with:
           # 60 天无活动标记 stale，再 14 天关闭 | 60 days to stale, 14 more days to close
           days-before-stale: 60

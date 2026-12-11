@@ -77,6 +77,10 @@ jobs:
       tag: ${{ env.TAG }}
 
     steps:
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
       - name: Verify build run metadata
         id: build_run
         env:
@@ -141,12 +145,12 @@ jobs:
           echo "Verified Build Android run ${RUN_ID} at commit ${head_sha}"
 
       - name: Checkout build commit
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           ref: ${{ steps.build_run.outputs.head_sha }}
 
       - name: Checkout release tooling
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           ref: ${{ github.sha }}
           path: .release-tools
@@ -190,7 +194,7 @@ jobs:
 
       - name: Download Android release artifacts
         if: env.BUILD_SHA == ''
-        uses: actions/download-artifact@v5
+        uses: actions/download-artifact@v8
         with:
           name: openmusic-android-release
           path: dist/apk
@@ -199,7 +203,7 @@ jobs:
 
       - name: Download Android release artifacts (this run)
         if: env.BUILD_SHA != ''
-        uses: actions/download-artifact@v5
+        uses: actions/download-artifact@v8
         with:
           name: openmusic-android-release
           path: dist/apk
@@ -269,7 +273,7 @@ jobs:
             --output "$GITHUB_OUTPUT" --file release-notes.md
 
       - name: Create or update GitHub Release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ env.TAG }}
           target_commitish: ${{ steps.build_run.outputs.head_sha }}

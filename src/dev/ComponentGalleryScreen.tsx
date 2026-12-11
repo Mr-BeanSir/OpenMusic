@@ -79,11 +79,7 @@ const APP_UPDATE_DEMO_RELEASE = {
         '【修复】插件说明里的表格显示错乱',
         '旧清单里不带类型前缀的条目照常显示',
     ],
-    downloadUrls: [
-        'https://example.com/download',
-        'https://example.com/mirror-1',
-        'https://example.com/mirror-2',
-    ],
+    downloadUrl: 'https://example.com/download',
 } as const;
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
@@ -1514,11 +1510,9 @@ export default function ComponentGalleryScreen() {
 
     const showUpdateDemo = async () => {
         const release = APP_UPDATE_DEMO_RELEASE;
-        const openDownload = (addressNumber: number) => {
+        const openDownload = () => {
             setSkippedUpdateVersion(null);
-            showToast(`模拟打开下载地址 ${addressNumber}`, {
-                type: 'success',
-            });
+            showToast('模拟打开下载地址', { type: 'success' });
         };
         const action = await showAppUpdateDialog({
             release,
@@ -1527,16 +1521,8 @@ export default function ComponentGalleryScreen() {
                 setSkippedUpdateVersion(skipped ? release.version : null);
             },
         });
-        if (action === 'otherDownloads') {
-            showActionSheetPanel({
-                title: '备用地址',
-                items: release.downloadUrls.slice(1).map((_, index) => ({
-                    label: `下载地址 ${index + 2}`,
-                    onPress: () => openDownload(index + 2),
-                })),
-            });
-        } else if (action === 'download') {
-            openDownload(1);
+        if (action === 'download') {
+            openDownload();
         }
     };
 

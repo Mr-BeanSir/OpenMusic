@@ -735,3 +735,9 @@ interface Comment {
 [examples/full-plugin.example.js](examples/full-plugin.example.js) 展示完整插件对象、字段映射、分页处理和方法实现。示例中的函数注释指向本文同名函数章节，参数与返回结构以本文档为准。示例接口地址是占位内容，需要替换为目标平台的实际接口。
 
 [examples/musicdou.js](examples/musicdou.js) 展示 MusicDou Open API 的实际接入方式，包括账号歌单、收藏歌单、单曲收藏、播放流、歌词和取消收藏歌单。
+
+[examples/opensubsonic.js](examples/opensubsonic.js) 展示 OpenSubsonic 的登录令牌、媒体库搜索、歌曲流、收藏和个人歌单操作。填写服务器地址、用户名和密码即可使用。
+
+[examples/jellyfin.js](examples/jellyfin.js) 展示 Jellyfin 的用户名密码登录、媒体库搜索、原生播放流、歌词、收藏和歌单操作。填写服务器地址、用户名和密码即可使用。
+
+[examples/plex.js](examples/plex.js) 展示 Plex Token 认证、音乐资料库搜索源、歌曲直连播放、专辑与艺人详情及个人播放列表。填写服务器地址与 Plex 用户 Token 即可使用。

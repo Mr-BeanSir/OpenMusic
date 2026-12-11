@@ -96,4 +96,7 @@ cpp/**/.build-*/
 !/examples/.gitkeep
 !/examples/full-plugin.example.js
 !/examples/musicdou.js
+!/examples/opensubsonic.js
+!/examples/jellyfin.js
+!/examples/plex.js
 

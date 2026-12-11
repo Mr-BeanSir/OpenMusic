@@ -12,6 +12,8 @@
 ![GitHub Issues](https://img.shields.io/github/issues/Mr-BeanSir/OpenMusic)
 ![GitHub package.json version](https://img.shields.io/github/package-json/v/Mr-BeanSir/OpenMusic)
 
+</div>
+
 ## 特性
 
 - **插件化**：本软件仅仅是一个播放器，本身**并不集成**任何平台的任何音源。在线搜索、播放、歌单导入等功能全部基于**插件**，本地音乐可直接播放。
@@ -29,6 +31,8 @@
 ### 插件简介
 
 插件本质上是一个满足插件协议的 CommonJS 模块，定义了搜索、播放、专辑与歌手详情、导入歌单、获取歌词等函数。插件开发者只需要关心输入输出逻辑，分页、缓存等都交给 MusicFree 处理。插件开发文档见 [这里](https://musicfree.catcat.work/plugin/introduction.html)。
+
+可直接配置使用的自托管音乐服务示例见 [OpenSubsonic](examples/opensubsonic.js)、[Jellyfin](examples/jellyfin.js) 和 [Plex](examples/plex.js)。
 
 需要注意的是：
 
@@ -80,7 +84,7 @@
 
 ## 从源码构建
 
-需要 Node.js 22（≥ 22.22.1）、JDK 17、Android SDK（版本见 `android/build.gradle`）。
+需要 Node.js 24（≥ 24.15.0）、npm 12.2.3、JDK 17、Android SDK（版本见 `android/build.gradle`）。
 
 ```bash
 git submodule update --init --recursive

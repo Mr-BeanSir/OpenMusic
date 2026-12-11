@@ -37,7 +37,7 @@ jobs:
     timeout-minutes: 60
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           # 拉取 cpp/taglib-engine/third_party/taglib 及其嵌套子模块
           submodules: recursive

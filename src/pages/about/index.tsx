@@ -18,22 +18,21 @@ import { useBackAction } from '@/hooks/useBackAction';
 import { useContentColumn } from '@/hooks/useContentColumn';
 import { useT } from '@/i18n';
 import { officialLinks } from '@/utils/officialLinks';
-import { showDeveloperWordsPanel } from '@/widgets/overlays/DeveloperWordsPanel';
-import { showOfficialAccountPanel } from '@/widgets/overlays/OfficialAccountPanel';
 import { showRedistributionTermsPanel } from '@/widgets/overlays/RedistributionTermsPanel';
 import { showThirdPartyLicensesPanel } from '@/widgets/overlays/ThirdPartyLicensesPanel';
 
 import { AppIdentity } from './components/AppIdentity';
-import { ChannelChip, ChannelChipRow } from './components/ChannelChips';
 
 /** 作者头像边长（dp）：沿用列表内头像刻度，与身份行其余部分同高 */
 const AVATAR_SIZE = 40;
+const COAUTHOR_AVATAR =
+    'https://avatars.githubusercontent.com/u/113022853?v=4&size=64';
 
 /** package.json 的 license 字段实值；不写已废弃的 AGPL-3.0 */
 const LICENSE_SPDX_ID = 'AGPL-3.0-only';
 
 /**
- * 关于页：先说清这是谁做的、怎么找他，再给报障、官方渠道与协议条款的入口
+ * 关于页：展示作者、报障入口、项目仓库与协议条款
  * 页面上的每个链接都是编译期常量，故直接打开浏览器，不弹「谨防钓鱼」确认
  */
 export default function AboutScreen() {
@@ -90,50 +89,40 @@ export default function AboutScreen() {
                             title={
                                 <Text size="lg" weight="bold">
                                     {t('about.author.name')}
+                                    <Text size="sm" color="textSecondary">
+                                        {' '}
+                                        {t('about.author.original')}
+                                    </Text>
                                 </Text>
                             }
+                            trailing={externalLinkIcon}
+                            trailingInline
                             // 头像 40 + 上下 8 = 56，与其余行等高；默认的 12 会撑到 64
                             dense
-                        />
-                        <ChannelChipRow>
-                            <ChannelChip
-                                icon="brand-wechat"
-                                label={t('about.channel.officialAccount')}
-                                onPress={() => {
-                                    showOfficialAccountPanel().catch(() => {});
-                                }}
-                                accessibilityHint={t('about.a11y.qrCodeHint')}
-                            />
-                            <ChannelChip
-                                icon="brand-bilibili"
-                                label={t('about.channel.bilibili')}
-                                onPress={() => openLink(officialLinks.bilibili)}
-                                accessibilityHint={t(
-                                    'about.a11y.externalLinkHint',
-                                )}
-                            />
-                            <ChannelChip
-                                icon="brand-xiaohongshu"
-                                label={t('about.channel.xiaohongshu')}
-                                onPress={() =>
-                                    openLink(officialLinks.xiaohongshu)
-                                }
-                                accessibilityHint={t(
-                                    'about.a11y.externalLinkHint',
-                                )}
-                            />
-                        </ChannelChipRow>
-                        <ListItem
-                            title={
-                                <Text>{t('about.author.developerWords')}</Text>
+                            onPress={() =>
+                                openLink('https://github.com/maotoumao')
                             }
-                            trailing={detailIcon}
+                            accessibilityHint={t('about.a11y.externalLinkHint')}
+                        />
+                        <ListItem
+                            leading={
+                                <Image
+                                    source={{ uri: COAUTHOR_AVATAR }}
+                                    style={styles.avatar}
+                                />
+                            }
+                            title={
+                                <Text size="lg" weight="bold">
+                                    {t('about.author.coauthor')}
+                                </Text>
+                            }
+                            trailing={externalLinkIcon}
                             trailingInline
                             dense
-                            onPress={() => {
-                                showDeveloperWordsPanel().catch(() => {});
-                            }}
-                            accessibilityHint={t('about.a11y.detailHint')}
+                            onPress={() =>
+                                openLink('https://github.com/Mr-BeanSir')
+                            }
+                            accessibilityHint={t('about.a11y.externalLinkHint')}
                         />
                     </Section>
 
@@ -171,45 +160,9 @@ export default function AboutScreen() {
                             onPress={() => openLink(officialLinks.issues)}
                             accessibilityHint={t('about.a11y.externalLinkHint')}
                         />
-                        <ListItem
-                            title={
-                                <Text>
-                                    {t('about.channel.officialAccount')}
-                                </Text>
-                            }
-                            subtitle={
-                                <Text size="sm" color="textSecondary">
-                                    {t('about.channel.officialAccountName')}
-                                </Text>
-                            }
-                            trailing={
-                                <Icon
-                                    name="qr-code"
-                                    size="md"
-                                    color="textDisabled"
-                                />
-                            }
-                            trailingInline
-                            onPress={() => {
-                                showOfficialAccountPanel().catch(() => {});
-                            }}
-                            accessibilityHint={t('about.a11y.qrCodeHint')}
-                        />
                     </Section>
 
                     <Section title={t('about.section.channels')}>
-                        <ListItem
-                            title={<Text>{t('about.website')}</Text>}
-                            subtitle={
-                                <Text size="sm" color="textSecondary">
-                                    {officialLinks.website}
-                                </Text>
-                            }
-                            trailing={externalLinkIcon}
-                            trailingInline
-                            onPress={() => openLink(officialLinks.website)}
-                            accessibilityHint={t('about.a11y.externalLinkHint')}
-                        />
                         <ListItem
                             title={<Text>{t('about.repository')}</Text>}
                             subtitle={

@@ -15,7 +15,7 @@ import { httpHostOf } from '@/utils/url';
 export interface AppRelease {
     version: string;
     changeLog: readonly string[];
-    downloadUrls: readonly string[];
+    downloadUrl: string;
 }
 
 /** Release 标题沿用作者原文，所有界面展示同一份更新说明。 */
@@ -78,8 +78,7 @@ const MAX_VERSION_LENGTH = 64;
 const MAX_CHANGELOG_LINES = 30;
 const MAX_CHANGELOG_LINE_LENGTH = 200;
 
-/** 下载地址条数与长度上限 */
-const MAX_DOWNLOAD_URLS = 6;
+/** 下载地址长度上限 */
 const MAX_URL_LENGTH = 2048;
 
 /** 控制字符（除换行制表）：显示层不需要，混进来只会干扰排版或日志 */
@@ -130,14 +129,16 @@ function releaseNotesFromBody(value: unknown): string[] {
             continue;
         }
         const item = line.match(
-            /^[-*+]\s+\[([^\]]+)\]\(https:\/\/github\.com\/[^)]+\)\s*$/u,
+            /^[-*+]\s+\[((?:\\\]|\\\[|[^\]])+)\]\(https:\/\/github\.com\/[^)\s]+\)\s*$/u,
         );
         const itemTitle = item?.[1];
         const activeTag = tag;
         if (!activeTag || !itemTitle) {
             continue;
         }
-        const title = sanitizeLine(itemTitle)
+        const title = sanitizeLine(
+            itemTitle.replaceAll('\\[', '[').replaceAll('\\]', ']'),
+        )
             .replace(/\s+\(#\d+\)$/u, '')
             .replace(/^(?:feat|fix|perf)(?:\([^()]+\))?!?:\s*/iu, '');
         if (title) {
@@ -170,31 +171,29 @@ function parseRelease(data: unknown): AppRelease | null {
         return null;
     }
     const assets = Array.isArray(raw.assets) ? raw.assets : [];
-    const downloadUrls = [
-        raw.html_url,
-        ...assets
-            .filter(
-                (asset): asset is Record<string, unknown> =>
-                    typeof asset === 'object' && asset !== null,
-            )
-            .filter(
-                asset =>
-                    typeof asset.name === 'string' &&
-                    /\.apk$/iu.test(asset.name),
-            )
-            .map(asset => asset.browser_download_url),
-    ]
-        .filter(isAllowedGitHubUrl)
-        .map(url => url.trim())
-        .filter((url, index, all) => all.indexOf(url) === index)
-        .slice(0, MAX_DOWNLOAD_URLS);
-    if (downloadUrls.length === 0) {
+    const apkAssets = assets.filter(
+        (asset): asset is Record<string, unknown> =>
+            typeof asset === 'object' &&
+            asset !== null &&
+            typeof asset.name === 'string' &&
+            /\.apk$/iu.test(asset.name) &&
+            isAllowedGitHubUrl(asset.browser_download_url),
+    );
+    const primaryAsset =
+        apkAssets.find(asset =>
+            /-universal\.apk$/iu.test(asset.name as string),
+        ) ?? apkAssets[0];
+    const downloadUrl =
+        typeof primaryAsset?.browser_download_url === 'string'
+            ? primaryAsset.browser_download_url.trim()
+            : '';
+    if (!downloadUrl) {
         return null;
     }
     return {
         version,
         changeLog: releaseNotesFromBody(raw.body),
-        downloadUrls,
+        downloadUrl,
     };
 }
 

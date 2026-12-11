@@ -94,45 +94,45 @@ def appVersion = getVersion()
 def appVersionCode = 400011
 
 android {
-    ndkVersion rootProject.ext.ndkVersion
-    buildToolsVersion rootProject.ext.buildToolsVersion
-    compileSdk rootProject.ext.compileSdkVersion
+    ndkVersion = rootProject.ext.ndkVersion
+    buildToolsVersion = rootProject.ext.buildToolsVersion
+    compileSdk = rootProject.ext.compileSdkVersion
 
     // CMakeLists.txt 的路径由 React Native Gradle 插件注入，这里只固定版本
     externalNativeBuild {
         cmake {
-            version rootProject.ext.cmakeVersion
+            version = rootProject.ext.cmakeVersion
         }
     }
 
-    namespace "cn.douboke.openmusic"
+    namespace = "cn.douboke.openmusic"
     defaultConfig {
-        applicationId "cn.douboke.openmusic"
-        minSdkVersion rootProject.ext.minSdkVersion
-        targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode appVersionCode
-        versionName appVersion
+        applicationId = "cn.douboke.openmusic"
+        minSdkVersion = rootProject.ext.minSdkVersion
+        targetSdkVersion = rootProject.ext.targetSdkVersion
+        versionCode = appVersionCode
+        versionName = appVersion
     }
     signingConfigs {
         debug {
-            storeFile file('debug.keystore')
-            storePassword 'android'
-            keyAlias 'androiddebugkey'
-            keyPassword 'android'
+            storeFile = file('debug.keystore')
+            storePassword = 'android'
+            keyAlias = 'androiddebugkey'
+            keyPassword = 'android'
         }
         release {
             if (keystoreProperties['RELEASE_STORE_FILE']) {
-                storeFile file(keystoreProperties['RELEASE_STORE_FILE'])
-                storePassword keystoreProperties['RELEASE_STORE_PASSWORD']
-                keyAlias keystoreProperties['RELEASE_KEY_ALIAS']
-                keyPassword keystoreProperties['RELEASE_KEY_PASSWORD']
+                storeFile = file(keystoreProperties['RELEASE_STORE_FILE'])
+                storePassword = keystoreProperties['RELEASE_STORE_PASSWORD']
+                keyAlias = keystoreProperties['RELEASE_KEY_ALIAS']
+                keyPassword = keystoreProperties['RELEASE_KEY_PASSWORD']
             }
         }
     }
     // native 库压缩打包、安装时解压（原 manifest 的 extractNativeLibs="true"；AGP 9 禁止在 manifest 显式声明）
     packaging {
         jniLibs {
-            useLegacyPackaging true
+            useLegacyPackaging = true
         }
     }
     def enabledAbis = (findProperty('reactNativeArchitectures') ?: 'armeabi-v7a,arm64-v8a,x86,x86_64')
@@ -144,23 +144,23 @@ android {
     splits {
         abi {
             reset()
-            enable true
+            enable = true
             // 仅多 ABI 构建时生成 universal APK，单 ABI 构建避免产出两份相同包
-            universalApk enabledAbis.size() > 1
+            universalApk = enabledAbis.size() > 1
             include(*enabledAbis)
         }
     }
     buildTypes {
         debug {
-            signingConfig signingConfigs.debug
+            signingConfig = signingConfigs.debug
         }
         release {
             // Caution! In production, you need to generate your own keystore file.
             // see https://reactnative.dev/docs/signed-apk-android.
-            signingConfig signingConfigs.release
-            minifyEnabled enableReleaseShrinking
+            signingConfig = signingConfigs.release
+            minifyEnabled = enableReleaseShrinking
             // 资源裁剪依赖 R8 的可达性分析，只在 minify 开启时生效
-            shrinkResources enableReleaseShrinking
+            shrinkResources = enableReleaseShrinking
             proguardFiles getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro"
         }
     }

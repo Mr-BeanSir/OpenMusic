@@ -1284,21 +1284,6 @@
         "invalidUrl": "Enter a valid subscription URL (http or https)",
         "duplicateUrl": "This subscription URL already exists"
     },
-    "officialAccountPanel": {
-        "title": "一只猫头猫",
-        "scanHint": "Scan in WeChat to follow",
-        "a11y": {
-            "qr": "一只猫头猫 WeChat official account QR code"
-        }
-    },
-    "developerWordsPanel": {
-        "title": "A word from the developer",
-        "scanHint": "Scan to follow “一只猫头猫”",
-        "a11y": {
-            "qr": "一只猫头猫 WeChat official account QR code",
-            "linkHint": "Opens in another app"
-        }
-    },
     "redistributionTermsPanel": {
         "title": "Redistribution terms",
         "a11y": {
@@ -1316,27 +1301,20 @@
     "appUpdateDialog": {
         "title": "Version {version} is available",
         "noDetails": "No release notes are available for this update",
-        "skipVersion": "Skip this version",
-        "otherDownloads": "Other links",
-        "downloadAddress": "Download link {number}"
+        "skipVersion": "Skip this version"
     },
     "about": {
         "versionCopied": "Version info copied",
         "section": {
             "author": "Author",
             "feedback": "Feedback",
-            "channels": "Official channels",
+            "channels": "Project",
             "terms": "Open source & terms"
         },
         "author": {
             "name": "maotoumao",
-            "developerWords": "A word from the developer"
-        },
-        "channel": {
-            "officialAccount": "WeChat Official Account",
-            "officialAccountName": "一只猫头猫",
-            "bilibili": "Bilibili",
-            "xiaohongshu": "Xiaohongshu"
+            "original": "(Original author)",
+            "coauthor": "小豆"
         },
         "issue": "Report an issue",
         "issueChannel": "GitHub Issue",
@@ -1345,7 +1323,6 @@
             "upToDate": "You're on the latest version",
             "checkFailed": "Update check failed, try again later"
         },
-        "website": "Website",
         "repository": "Source code",
         "license": "License",
         "redistributionTerms": "Redistribution terms",
@@ -1354,7 +1331,6 @@
             "version": "Version {version}",
             "versionHint": "Double tap to copy version info",
             "externalLinkHint": "Opens in another app",
-            "qrCodeHint": "Double tap to show the QR code",
             "detailHint": "Double tap to read the full text"
         }
     },

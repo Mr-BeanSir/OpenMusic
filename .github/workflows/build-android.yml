@@ -60,7 +60,7 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           # 被 Release New Version 调用时构建它合入 master 的版本提交
           ref: ${{ inputs.ref || github.sha }}
@@ -114,7 +114,7 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           # 被 Release New Version 调用时构建它合入 master 的版本提交
           ref: ${{ inputs.ref || github.sha }}

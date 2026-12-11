@@ -267,10 +267,8 @@ describe('AppUpdate.check', () => {
             release: {
                 version: '2.0.0',
                 changeLog: ['【修复】修了一堆东西'],
-                downloadUrls: [
-                    'https://github.com/Mr-BeanSir/OpenMusic/releases/tag/v2.0.0',
+                downloadUrl:
                     'https://github.com/Mr-BeanSir/OpenMusic/releases/download/v2.0.0/OpenMusic.apk',
-                ],
             },
         });
     });
@@ -380,9 +378,8 @@ describe('AppUpdate.check', () => {
             });
             await expect(new AppUpdate().check()).resolves.toMatchObject({
                 release: {
-                    downloadUrls: [
+                    downloadUrl:
                         'https://github.com/Mr-BeanSir/OpenMusic/releases/download/v2.0.0/ok.apk',
-                    ],
                 },
             });
         });
@@ -409,21 +406,35 @@ describe('AppUpdate.check', () => {
             });
         });
 
-        it('地址过多时截断', async () => {
+        it('仅选择一个 APK 下载地址，优先选择 universal 安装包', async () => {
             respondAll({
                 ...validRelease,
-                download: Array.from(
-                    { length: 20 },
-                    (_, i) =>
-                        `https://github.com/Mr-BeanSir/OpenMusic/releases/download/v2.0.0/${i}.apk`,
-                ),
+                assets: [
+                    {
+                        name: 'OpenMusic-v2.0.0-arm64-v8a.apk',
+                        browser_download_url:
+                            'https://github.com/Mr-BeanSir/OpenMusic/releases/download/v2.0.0/arm64.apk',
+                    },
+                    {
+                        name: 'OpenMusic-v2.0.0-universal.apk',
+                        browser_download_url:
+                            'https://github.com/Mr-BeanSir/OpenMusic/releases/download/v2.0.0/universal.apk',
+                    },
+                    {
+                        name: 'OpenMusic-v2.0.0-x86.apk',
+                        browser_download_url:
+                            'https://github.com/Mr-BeanSir/OpenMusic/releases/download/v2.0.0/x86.apk',
+                    },
+                ],
             });
             const result = await new AppUpdate().check();
-            expect(
-                result.kind === 'available'
-                    ? result.release.downloadUrls.length
-                    : -1,
-            ).toBe(6);
+            expect(result).toMatchObject({
+                kind: 'available',
+                release: {
+                    downloadUrl:
+                        'https://github.com/Mr-BeanSir/OpenMusic/releases/download/v2.0.0/universal.apk',
+                },
+            });
         });
     });
 
@@ -472,15 +483,31 @@ describe('AppUpdate.check', () => {
             expect(changeLogFor(release!, 'en-US')).toEqual(['【修复】ab']);
         });
     });
+
+    it('解析 Release 标题中的 Markdown 转义方括号', async () => {
+        respondAll({
+            ...validRelease,
+            body: [
+                '## Release Notes',
+                '### ✨ Features | 新功能',
+                '- [feat: 支持歌曲 \\[现场\\] 标签](https://github.com/Mr-BeanSir/OpenMusic/pull/21)',
+            ].join('\n'),
+        });
+
+        await expect(new AppUpdate().check()).resolves.toMatchObject({
+            release: {
+                changeLog: ['【新增】支持歌曲 [现场] 标签'],
+            },
+        });
+    });
 });
 
 describe('changeLogFor', () => {
     const release = {
         version: '2.0.0',
         changeLog: ['【修复】中文'],
-        downloadUrls: [
-            'https://github.com/Mr-BeanSir/OpenMusic/releases/tag/v2.0.0',
-        ],
+        downloadUrl:
+            'https://github.com/Mr-BeanSir/OpenMusic/releases/download/v2.0.0/OpenMusic.apk',
     };
 
     it('简体、繁体中文界面显示中文', () => {

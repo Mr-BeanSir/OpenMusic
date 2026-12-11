@@ -29,7 +29,7 @@ export interface AppUpdateDialogOptions {
     onSkipVersionChange?: (skip: boolean) => void;
 }
 
-export type AppUpdateDialogAction = 'download' | 'otherDownloads';
+export type AppUpdateDialogAction = 'download';
 
 /** 应用更新弹窗：长说明只滚动正文，版本跳过状态实时回传给调用方 */
 function AppUpdateDialogView({
@@ -50,8 +50,6 @@ function AppUpdateDialogView({
         const { width } = event.nativeEvent.layout;
         setTagWidth(current => Math.max(current, width));
     };
-    const hasDownload = release.downloadUrls.length > 0;
-    const hasOtherDownloads = release.downloadUrls.length > 1;
     // 与 chrome 矮档、内容列取消限宽同一个判据，别再就地写字面量
     const isCompact = isCompactHeight(height);
     const contentMaxHeight = Math.max(
@@ -152,24 +150,12 @@ function AppUpdateDialogView({
                     isCompact ? styles.actionsCompact : null,
                 ]}
             >
-                {hasOtherDownloads ? (
-                    <Button
-                        size={isCompact ? 'sm' : 'md'}
-                        variant="ghost"
-                        tone="neutral"
-                        onPress={() => close('otherDownloads')}
-                    >
-                        {t('appUpdateDialog.otherDownloads')}
-                    </Button>
-                ) : null}
-                {hasDownload ? (
-                    <Button
-                        size={isCompact ? 'sm' : 'md'}
-                        onPress={() => close('download')}
-                    >
-                        {t('common.download')}
-                    </Button>
-                ) : null}
+                <Button
+                    size={isCompact ? 'sm' : 'md'}
+                    onPress={() => close('download')}
+                >
+                    {t('common.download')}
+                </Button>
             </View>
         </View>
     );
