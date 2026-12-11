@@ -13,7 +13,7 @@ import {
 const sha = (letter) => letter.repeat(40);
 const REPOSITORY_ROOT = joinPath(dirname(fileURLToPath(import.meta.url)), "..");
 
-test("publish workflow generates GitHub Release notes without R2 sync", async () => {
+test("publish workflow uses generated GitHub Release notes", async () => {
   const workflow = await readFile(
     joinPath(REPOSITORY_ROOT, ".github", "workflows", "publish-release.yml"),
     "utf8",
@@ -26,6 +26,18 @@ test("publish workflow generates GitHub Release notes without R2 sync", async ()
   assert.doesNotMatch(workflow, /changelog\.md|Extract release notes from CHANGELOG/);
   assert.doesNotMatch(workflow, /release\/version\.json|build-version-manifest/);
   assert.doesNotMatch(workflow, /sync-r2\.yml|Sync R2|R2_BUCKET/);
+});
+
+test("Android build and publish use the OpenMusic artifact and APK names", async () => {
+  const [build, publish] = await Promise.all([
+    readFile(joinPath(REPOSITORY_ROOT, ".github/actions/build-android/action.yml"), "utf8"),
+    readFile(joinPath(REPOSITORY_ROOT, ".github/workflows/publish-release.yml"), "utf8"),
+  ]);
+
+  assert.ok(build.includes("target=\"OpenMusic-v${version}-${abi}.apk\""));
+  assert.ok(build.includes("name: openmusic-android-${{ inputs.build_type }}"));
+  assert.equal(publish.match(/name: openmusic-android-release/g)?.length, 2);
+  assert.ok(publish.includes("dist/apk/OpenMusic-${TAG}-${abi}.apk"));
 });
 
 test("groups direct commits and pull request titles into the configured sections", () => {

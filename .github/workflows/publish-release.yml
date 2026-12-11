@@ -13,7 +13,7 @@ run-name: 发布 ${{ inputs.tag }}
 # 权限与安全：
 #   - 只有仓库拥有者（github.repository_owner）能执行：本次运行的 actor 与 triggering_actor（重跑者）都须是拥有者，
 #     手动填 run_id 时被发布的 Build Android 运行的发起人与重跑者也是。不设审批。
-#   - 固定只下载 musicfree-android-release 产物，避免误发 debug 包。
+#   - 固定只下载 openmusic-android-release 产物，避免误发 debug 包。
 #   - 同一 tag 重发时，已有同名附件的内容必须一致，否则失败（安装包发布后不可变，要改就发新版本）。
 #
 # 正式版必须带齐 5 个 APK（arm64-v8a / armeabi-v7a / x86_64 / x86 / universal）。
@@ -192,7 +192,7 @@ jobs:
         if: env.BUILD_SHA == ''
         uses: actions/download-artifact@v5
         with:
-          name: musicfree-android-release
+          name: openmusic-android-release
           path: dist/apk
           run-id: ${{ env.RUN_ID }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
@@ -201,7 +201,7 @@ jobs:
         if: env.BUILD_SHA != ''
         uses: actions/download-artifact@v5
         with:
-          name: musicfree-android-release
+          name: openmusic-android-release
           path: dist/apk
 
       - name: Verify downloaded artifacts
@@ -210,15 +210,15 @@ jobs:
           shopt -s nullglob
           apks=(dist/apk/*.apk)
           if [ "${#apks[@]}" -eq 0 ]; then
-            echo "::error::No APK files found in downloaded artifact musicfree-android-release"
+            echo "::error::No APK files found in downloaded artifact openmusic-android-release"
             exit 1
           fi
           ls -lh dist/apk
           # 正式版要带齐全部 ABI
           if [ "$PRERELEASE" != "true" ]; then
             for abi in arm64-v8a armeabi-v7a x86_64 x86 universal; do
-              if [ ! -f "dist/apk/MusicFree-${TAG}-${abi}.apk" ]; then
-                echo "::error::Stable releases need dist/apk/MusicFree-${TAG}-${abi}.apk; build with abi=all."
+              if [ ! -f "dist/apk/OpenMusic-${TAG}-${abi}.apk" ]; then
+                echo "::error::Stable releases need dist/apk/OpenMusic-${TAG}-${abi}.apk; build with abi=all."
                 exit 1
               fi
             done

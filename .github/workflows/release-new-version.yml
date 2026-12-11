@@ -33,8 +33,8 @@ jobs:
     if: github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    # 发版 GitHub App 凭据放在 r2-sync 环境（仅允许 master）
-    environment: r2-sync
+    # 发版 GitHub App 凭据放在 release-prepare 环境
+    environment: release-prepare
     permissions:
       contents: write
       pull-requests: write

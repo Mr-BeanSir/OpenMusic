@@ -156,11 +156,11 @@ runs:
           abi="${base#app-}"
           abi="${abi%-${BUILD_TYPE}.apk}"
           if [ "$abi" = "$base" ] || [ -z "$abi" ]; then
-            target="MusicFree-v${version}-${base}"
+            target="OpenMusic-v${version}-${base}"
           elif [ "$BUILD_TYPE" = "release" ]; then
-            target="MusicFree-v${version}-${abi}.apk"
+            target="OpenMusic-v${version}-${abi}.apk"
           else
-            target="MusicFree-v${version}-${abi}-debug.apk"
+            target="OpenMusic-v${version}-${abi}-debug.apk"
           fi
           cp "$apk" "${out_dir}/${target}"
         done
@@ -173,7 +173,7 @@ runs:
       if: inputs.native_only != 'true'
       uses: actions/upload-artifact@v5
       with:
-        name: musicfree-android-${{ inputs.build_type }}
+        name: openmusic-android-${{ inputs.build_type }}
         path: dist/apk/*
         retention-days: 30
         if-no-files-found: error

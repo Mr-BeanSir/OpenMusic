@@ -20,8 +20,10 @@ OpenMusic 只通过 GitHub Releases 发布 App 安装包和更新说明。App �
 
 Release tag 格式为 `v` 加严格 semver，例如 `v1.2.3` 或 `v1.3.0-beta.1`。不支持构建元数据 `+`。正式版需包含 `arm64-v8a`、`armeabi-v7a`、`x86_64`、`x86` 和 `universal` 五种 APK。预发布可只包含部分 APK。
 
+APK 命名为 `OpenMusic-v<版本>-<ABI>.apk`，`SHA256SUMS.txt` 按该文件名提供校验值。
+
 同一 tag 重发时，已发布附件内容必须保持不变。需要更换附件时请发布新版本。
 
 ## 权限
 
-带发布或签名权限的 workflow 只允许仓库拥有者执行。Release New Version 使用 `android-release` 环境的签名配置，以及 `r2-sync` 环境中的 GitHub App 凭据来创建版本 PR。`Publish Release` 通过 `GITHUB_TOKEN` 创建 Release。`r2-sync` 是当前保存 GitHub App 凭据的环境名，App 和发布流程不再使用 Cloudflare R2。
+带发布或签名权限的 workflow 只允许仓库拥有者执行。签名构建使用 `android-release` 环境。版本号需要递增时，`Release New Version` 读取 `release-prepare` 环境中的变量 `RELEASE_BOT_CLIENT_ID` 和密钥 `RELEASE_BOT_PRIVATE_KEY` 来创建版本 PR。`Publish Release` 通过 `GITHUB_TOKEN` 创建 Release。
